@@ -1,0 +1,71 @@
+name: Build Unsigned iOS IPA
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build-ios-ipa:
+    name: Build MyGymLog.ipa (Unsigned)
+    runs-on: macos-15
+
+    steps:
+      - name: 1. 取得專案原始碼
+        uses: actions/checkout@v4
+
+      - name: 2. 安裝 Flutter SDK (Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: 3. 檢查並自動補齊標準 iOS 專案結構（含最低版本 13.0 設定）
+        run: |
+          if [ ! -d "ios" ]; then
+            echo "偵測到專案尚未包含 ios/ 目錄，正在執行 flutter create 補齊 iOS 結構..."
+            flutter create . --platforms=ios --org com.mygymlog --project-name my_gym_log
+          fi
+          # 確保 iOS 最低部署版本為 13.0，避免 file_picker / share_plus 的 CocoaPods 相容性錯誤
+          if [ -f "ios/Podfile" ]; then
+            sed -i '' "s/# platform :ios, '[0-9.]*'/platform :ios, '13.0'/g" ios/Podfile
+            sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '13.0'/g" ios/Podfile
+          fi
+          if [ -f "ios/Runner.xcodeproj/project.pbxproj" ]; then
+            sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/g" ios/Runner.xcodeproj/project.pbxproj
+          fi
+
+      - name: 4. 設定 iOS 權限與顯示名稱 (Info.plist)
+        run: |
+          PLIST="ios/Runner/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MyGymLog" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string MyGymLog" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :LSSupportsOpeningDocumentsInPlace true" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :UIFileSharingEnabled true" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST"
+
+      - name: 5. 下載 Flutter 套件相依
+        run: flutter pub get
+
+      - name: 6. 執行靜態程式碼檢查
+        run: flutter analyze
+
+      - name: 7. 編譯無簽署 iOS Release 版本
+        run: flutter build ios --release --no-codesign
+
+      - name: 8. 打包成無簽署 MyGymLog.ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r -y MyGymLog.ipa Payload
+
+      - name: 9. 上傳 MyGymLog.ipa 供下載
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyGymLog-ipa
+          path: build/ipa/MyGymLog.ipa
+          retention-days: 30
