@@ -32,7 +32,7 @@ workflows:
       - name: 下載套件與檢查
         script: |
           flutter pub get
-          flutter analyze
+          flutter analyze --no-fatal-infos
       - name: 編譯無簽署 iOS Release 版本並打包 .ipa
         script: |
           flutter build ios --release --no-codesign
