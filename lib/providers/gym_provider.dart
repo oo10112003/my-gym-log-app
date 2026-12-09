@@ -1,0 +1,314 @@
+import 'package:flutter/foundation.dart';
+
+import '../models/app_settings.dart';
+import '../models/backup_bundle.dart';
+import '../models/body_weight_entry.dart';
+import '../models/exercise.dart';
+import '../models/personal_record.dart';
+import '../models/routine.dart';
+import '../models/weight_unit.dart';
+import '../models/workout_session.dart';
+import '../services/fitness_calculator.dart';
+import '../services/storage_service.dart';
+
+/// 全域狀態管理核心（使用 Flutter 內建 ChangeNotifier）
+/// 負責串接畫面與 StorageService，並處理 PR 自動判定與資料同步
+class GymProvider extends ChangeNotifier {
+  final StorageService _storage;
+
+  List<Exercise> _exercises = [];
+  List<Routine> _routines = [];
+  List<WorkoutSession> _workoutSessions = [];
+  Map<String, PersonalRecord> _personalRecords = {};
+  List<BodyWeightEntry> _bodyWeightEntries = [];
+  AppSettings _settings = const AppSettings();
+
+  GymProvider(this._storage) {
+    loadAll();
+  }
+
+  // -------------------- 只讀狀態 Getter --------------------
+
+  List<Exercise> get exercises => List.unmodifiable(_exercises);
+  List<Routine> get routines => List.unmodifiable(_routines);
+  List<WorkoutSession> get workoutSessions =>
+      List.unmodifiable(_workoutSessions);
+  Map<String, PersonalRecord> get personalRecords =>
+      Map.unmodifiable(_personalRecords);
+  List<BodyWeightEntry> get bodyWeightEntries =>
+      List.unmodifiable(_bodyWeightEntries);
+  AppSettings get settings => _settings;
+
+  /// 取得最新一筆體重紀錄（若無則回傳 null）
+  BodyWeightEntry? get latestBodyWeight =>
+      _bodyWeightEntries.isEmpty ? null : _bodyWeightEntries.first;
+
+  /// 依 ID 查詢動作
+  Exercise? findExerciseById(String id) {
+    for (final ex in _exercises) {
+      if (ex.id == id) return ex;
+    }
+    return null;
+  }
+
+  /// 依 ID 查詢某動作的個人最佳紀錄（PR）
+  PersonalRecord? getPRForExercise(String exerciseId) =>
+      _personalRecords[exerciseId];
+
+  /// 從本機儲存載入全部資料到記憶體
+  void loadAll() {
+    _exercises = _storage.loadExercises();
+    _routines = _storage.loadRoutines();
+    _workoutSessions = _storage.loadWorkoutSessions()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    _personalRecords = {
+      for (final pr in _storage.loadPersonalRecords()) pr.exerciseId: pr,
+    };
+    _bodyWeightEntries = _storage.loadBodyWeightEntries()
+      ..sort((a, b) => b.date.compareTo(a.date));
+    _settings = _storage.loadSettings();
+    notifyListeners();
+  }
+
+  // -------------------- 動作庫管理（CRUD） --------------------
+
+  Future<void> addExercise({
+    required String name,
+    required ExerciseCategory category,
+    WeightUnit defaultUnit = WeightUnit.kg,
+    String notes = '',
+  }) async {
+    final newExercise = Exercise(
+      id: _generateId('ex'),
+      name: name.trim(),
+      category: category,
+      isCustom: true,
+      defaultUnit: defaultUnit,
+      notes: notes.trim(),
+    );
+    _exercises = [..._exercises, newExercise];
+    await _storage.saveExercises(_exercises);
+    notifyListeners();
+  }
+
+  Future<void> updateExercise(Exercise updated) async {
+    _exercises = [
+      for (final ex in _exercises) ex.id == updated.id ? updated : ex,
+    ];
+    await _storage.saveExercises(_exercises);
+    notifyListeners();
+  }
+
+  Future<void> deleteExercise(String exerciseId) async {
+    _exercises = _exercises.where((e) => e.id != exerciseId).toList();
+    // 同步從現有課表中移除已被刪除的動作，避免幽靈項目
+    _routines = [
+      for (final routine in _routines)
+        routine.copyWith(
+          items: routine.items
+              .where((item) => item.exerciseId != exerciseId)
+              .toList(),
+        ),
+    ];
+    await _storage.saveExercises(_exercises);
+    await _storage.saveRoutines(_routines);
+    notifyListeners();
+  }
+
+  // -------------------- 課表管理（CRUD） --------------------
+
+  Future<void> addRoutine({
+    required String name,
+    required List<RoutineItem> items,
+    String notes = '',
+  }) async {
+    final newRoutine = Routine(
+      id: _generateId('routine'),
+      name: name.trim(),
+      items: items,
+      notes: notes.trim(),
+    );
+    _routines = [..._routines, newRoutine];
+    await _storage.saveRoutines(_routines);
+    notifyListeners();
+  }
+
+  Future<void> updateRoutine(Routine updated) async {
+    _routines = [
+      for (final r in _routines) r.id == updated.id ? updated : r,
+    ];
+    await _storage.saveRoutines(_routines);
+    notifyListeners();
+  }
+
+  Future<void> deleteRoutine(String routineId) async {
+    _routines = _routines.where((r) => r.id != routineId).toList();
+    await _storage.saveRoutines(_routines);
+    notifyListeners();
+  }
+
+  // -------------------- 訓練紀錄與 PR 自動更新 --------------------
+
+  /// 儲存一次完成的訓練，自動判定並標記破 PR 的組數，並更新歷史 PR 紀錄
+  Future<WorkoutSession> saveWorkoutSession(WorkoutSession rawSession) async {
+    final updatedExercises = <WorkoutExercise>[];
+    final updatedRecords = Map<String, PersonalRecord>.from(_personalRecords);
+
+    for (final ex in rawSession.exercises) {
+      final updatedSets = <WorkoutSet>[];
+      var currentPR = updatedRecords[ex.exerciseId];
+
+      for (final set in ex.sets) {
+        if (!set.isCompleted || set.weight <= 0 || set.reps <= 0) {
+          updatedSets.add(set.copyWith(isPR: false));
+          continue;
+        }
+
+        final eval = FitnessCalculator.evaluatePR(
+          weight: set.weight,
+          unit: set.unit,
+          reps: set.reps,
+          existingPR: currentPR,
+        );
+
+        updatedSets.add(set.copyWith(isPR: eval.isPR));
+
+        if (eval.isPR) {
+          final prevMaxW = currentPR?.maxWeightKg ?? 0.0;
+          final prevMaxReps = currentPR?.maxWeightReps ?? 0;
+          final prev1RM = currentPR?.estimated1RMKg ?? 0.0;
+
+          currentPR = PersonalRecord(
+            exerciseId: ex.exerciseId,
+            maxWeightKg: eval.beatMaxWeight ? eval.weightKg : prevMaxW,
+            maxWeightReps: eval.beatMaxWeight ? set.reps : prevMaxReps,
+            estimated1RMKg:
+                eval.beatEstimated1RM ? eval.estimated1RMKg : prev1RM,
+            achievedAt: rawSession.date,
+          );
+          updatedRecords[ex.exerciseId] = currentPR;
+        }
+      }
+
+      updatedExercises.add(ex.copyWith(sets: updatedSets));
+    }
+
+    final savedSession = rawSession.copyWith(exercises: updatedExercises);
+    _workoutSessions = [savedSession, ..._workoutSessions]
+      ..sort((a, b) => b.date.compareTo(a.date));
+    _personalRecords = updatedRecords;
+
+    await _storage.saveWorkoutSessions(_workoutSessions);
+    await _storage.savePersonalRecords(_personalRecords.values.toList());
+    notifyListeners();
+    return savedSession;
+  }
+
+  /// 刪除指定的訓練紀錄，並重新計算所有動作的 PR 以確保紀錄準確
+  Future<void> deleteWorkoutSession(String sessionId) async {
+    _workoutSessions =
+        _workoutSessions.where((s) => s.id != sessionId).toList();
+    _recalculateAllPRsFromHistory();
+    await _storage.saveWorkoutSessions(_workoutSessions);
+    await _storage.savePersonalRecords(_personalRecords.values.toList());
+    notifyListeners();
+  }
+
+  void _recalculateAllPRsFromHistory() {
+    final recalculated = <String, PersonalRecord>{};
+    // 依時間從舊到新重算
+    final chronological = [..._workoutSessions]
+      ..sort((a, b) => a.date.compareTo(b.date));
+
+    for (final session in chronological) {
+      for (final ex in session.exercises) {
+        for (final set in ex.sets) {
+          if (!set.isCompleted || set.weight <= 0 || set.reps <= 0) continue;
+          final existing = recalculated[ex.exerciseId];
+          final eval = FitnessCalculator.evaluatePR(
+            weight: set.weight,
+            unit: set.unit,
+            reps: set.reps,
+            existingPR: existing,
+          );
+          if (eval.isPR) {
+            recalculated[ex.exerciseId] = PersonalRecord(
+              exerciseId: ex.exerciseId,
+              maxWeightKg: eval.beatMaxWeight
+                  ? eval.weightKg
+                  : (existing?.maxWeightKg ?? 0.0),
+              maxWeightReps: eval.beatMaxWeight
+                  ? set.reps
+                  : (existing?.maxWeightReps ?? 0),
+              estimated1RMKg: eval.beatEstimated1RM
+                  ? eval.estimated1RMKg
+                  : (existing?.estimated1RMKg ?? 0.0),
+              achievedAt: session.date,
+            );
+          }
+        }
+      }
+    }
+    _personalRecords = recalculated;
+  }
+
+  // -------------------- 體重追蹤與設定 --------------------
+
+  Future<void> addBodyWeightEntry({
+    required double weightKg,
+    DateTime? date,
+    String note = '',
+  }) async {
+    if (weightKg <= 0) return;
+    final entry = BodyWeightEntry(
+      id: _generateId('bw'),
+      date: date ?? DateTime.now(),
+      weightKg: weightKg,
+      note: note.trim(),
+    );
+    _bodyWeightEntries = [entry, ..._bodyWeightEntries]
+      ..sort((a, b) => b.date.compareTo(a.date));
+    await _storage.saveBodyWeightEntries(_bodyWeightEntries);
+    notifyListeners();
+  }
+
+  Future<void> deleteBodyWeightEntry(String entryId) async {
+    _bodyWeightEntries =
+        _bodyWeightEntries.where((e) => e.id != entryId).toList();
+    await _storage.saveBodyWeightEntries(_bodyWeightEntries);
+    notifyListeners();
+  }
+
+  Future<void> updateSettings(AppSettings updated) async {
+    _settings = updated;
+    await _storage.saveSettings(_settings);
+    notifyListeners();
+  }
+
+  // -------------------- 雙重 JSON 備份與還原 --------------------
+
+  /// 產生純文字 JSON 備份字串
+  String exportJsonText() => _storage.exportBackupJsonString();
+
+  /// 從純文字 JSON 驗證並還原（若格式錯誤會拋出 FormatException，不影響現有資料）
+  Future<BackupBundle> importJsonText(String rawJson) async {
+    final bundle = await _storage.importBackupFromJsonString(rawJson);
+    loadAll();
+    return bundle;
+  }
+
+  /// 一鍵匯出 .json 備份檔並開啟 iOS 分享面板
+  Future<void> exportJsonFile() => _storage.exportBackupToFile();
+
+  /// 從 iPhone「檔案 App」選擇 .json 並還原（取消回傳 null；失敗拋出 FormatException）
+  Future<BackupBundle?> importJsonFile() async {
+    final bundle = await _storage.pickAndImportBackupFile();
+    if (bundle != null) {
+      loadAll();
+    }
+    return bundle;
+  }
+
+  String _generateId(String prefix) =>
+      '${prefix}_${DateTime.now().microsecondsSinceEpoch}';
+}
