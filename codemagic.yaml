@@ -1,0 +1,44 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build MyGymLog.ipa (Unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: 檢查並自動補齊標準 iOS 專案結構（含最低版本 13.0 設定）
+        script: |
+          if [ ! -d "ios" ]; then
+            flutter create . --platforms=ios --org com.mygymlog --project-name my_gym_log
+          fi
+          if [ -f "ios/Podfile" ]; then
+            sed -i '' "s/# platform :ios, '[0-9.]*'/platform :ios, '13.0'/g" ios/Podfile
+            sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '13.0'/g" ios/Podfile
+          fi
+          if [ -f "ios/Runner.xcodeproj/project.pbxproj" ]; then
+            sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/g" ios/Runner.xcodeproj/project.pbxproj
+          fi
+      - name: 設定 iOS 權限與顯示名稱 (Info.plist)
+        script: |
+          PLIST="ios/Runner/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName MyGymLog" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string MyGymLog" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :LSSupportsOpeningDocumentsInPlace true" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :UIFileSharingEnabled true" "$PLIST" || \
+            /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" "$PLIST"
+      - name: 下載套件與檢查
+        script: |
+          flutter pub get
+          flutter analyze
+      - name: 編譯無簽署 iOS Release 版本並打包 .ipa
+        script: |
+          flutter build ios --release --no-codesign
+          mkdir -p build/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -r -y MyGymLog.ipa Payload
+    artifacts:
+      - build/ipa/MyGymLog.ipa
