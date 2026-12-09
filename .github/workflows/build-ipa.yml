@@ -10,7 +10,7 @@ on:
 jobs:
   build-ios-ipa:
     name: Build MyGymLog.ipa (Unsigned)
-    runs-on: macos-15
+    runs-on: macos-14
 
     steps:
       - name: 1. 取得專案原始碼
