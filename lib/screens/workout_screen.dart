@@ -1593,7 +1593,7 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
               ),
               const SizedBox(width: 4),
               Expanded(
-                flex: 3,
+                flex: 4,
                 child: TextField(
                   controller: _weightController,
                   keyboardType:
@@ -1605,7 +1605,7 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
                     hintText: widget.isBodyweight ? '負重(可0)' : '重量',
                     isDense: true,
                     contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                     border: const OutlineInputBorder(),
                   ),
                   onChanged: (val) {
@@ -1632,13 +1632,13 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
                   },
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               InkWell(
                 onTap: _toggleUnit,
                 borderRadius: BorderRadius.circular(8),
                 child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                   decoration: BoxDecoration(
                     color: colorScheme.secondaryContainer,
                     borderRadius: BorderRadius.circular(8),
@@ -1646,15 +1646,16 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
                   child: Text(
                     s.unit.label,
                     style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.bold,
                       color: colorScheme.onSecondaryContainer,
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               Expanded(
-                flex: 2,
+                flex: 3,
                 child: TextField(
                   controller: _repsController,
                   keyboardType: TextInputType.number,
@@ -1663,7 +1664,7 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
                     hintText: widget.isDurationReps ? '秒數' : '次數',
                     isDense: true,
                     contentPadding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
                     border: const OutlineInputBorder(),
                   ),
                   onChanged: (val) {
@@ -1702,6 +1703,8 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
                 ),
               Checkbox(
                 value: s.isCompleted,
+                visualDensity: VisualDensity.compact,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 onChanged: (checked) {
                   if (checked == true) {
                     HapticFeedback.lightImpact();
@@ -1709,19 +1712,10 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
                   widget.onChanged(s.copyWith(isCompleted: checked ?? false));
                 },
               ),
-              if (widget.hasFollowingSets)
-                IconButton(
-                  onPressed: widget.onCopyToFollowing,
-                  tooltip: '套用到以下各組',
-                  padding: EdgeInsets.zero,
-                  constraints:
-                      const BoxConstraints(minWidth: 26, minHeight: 26),
-                  icon: const Icon(Icons.arrow_downward, size: 17),
-                ),
               IconButton(
                 onPressed: widget.onDelete,
                 padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                constraints: const BoxConstraints(minWidth: 24, minHeight: 24),
                 icon: const Icon(Icons.remove_circle_outline, size: 18),
               ),
             ],
@@ -1731,6 +1725,11 @@ class _WorkoutSetRowState extends State<_WorkoutSetRow> {
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                if (widget.hasFollowingSets)
+                  _QuickStepButton(
+                    label: '↓同此組',
+                    onTap: widget.onCopyToFollowing,
+                  ),
                 _QuickStepButton(label: '-5', onTap: () => _adjustWeight(-5)),
                 _QuickStepButton(
                   label: '-0.5',
@@ -2075,9 +2074,8 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                   leading: ExerciseEquipmentBadge(
                     exerciseName: ex.name,
                     category: ex.category,
-                    width: 76,
-                    height: 44,
-                    tappable: false,
+                    width: 84,
+                    height: 48,
                   ),
                   title: Text(ex.name),
                   subtitle: Text(ex.category.label),

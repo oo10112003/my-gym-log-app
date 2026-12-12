@@ -495,9 +495,8 @@ class _RoutineEditorPageState extends State<_RoutineEditorPage> {
                         leading: ExerciseEquipmentBadge(
                           exerciseName: ex.name,
                           category: ex.category,
-                          width: 76,
-                          height: 44,
-                          tappable: false,
+                          width: 84,
+                          height: 48,
                         ),
                         title: Text(ex.name),
                         subtitle: Text(ex.category.label),

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../models/exercise.dart';
 
-/// 依據動作名稱與肌群分類，繪製「起始姿勢 ➔ 發力姿勢」雙圖示模擬器材與紅橘色肌群高亮示範圖
-/// 點擊可放大檢視動作要領與發力肌群說明
+/// 器材與動作示範圖元件：
+/// - 優先顯示高畫質「起始 ➔ 發力」雙姿勢肌肉高亮示範圖（打包於 assets/exercises/，純離線無版權問題）
+/// - 尚未有專屬圖片的動作，改以俐落的肌群顏色徽章呈現，避免誤導
+/// - 點擊圖片可放大檢視（支援雙指縮放），並附帶「① 起始姿勢／② 發力操作」步驟說明
 class ExerciseEquipmentBadge extends StatelessWidget {
   final String exerciseName;
   final ExerciseCategory category;
@@ -15,39 +17,56 @@ class ExerciseEquipmentBadge extends StatelessWidget {
     super.key,
     required this.exerciseName,
     required this.category,
-    this.width = 76,
-    this.height = 44,
+    this.width = 84,
+    this.height = 48,
     this.tappable = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final style = _resolveStyle(exerciseName, category);
+    final guide = _resolveGuide(exerciseName, category);
 
-    final widget = Container(
+    final Widget content;
+    if (guide.assetPath != null) {
+      content = ClipRRect(
+        borderRadius: BorderRadius.circular(9),
+        child: Image.asset(
+          guide.assetPath!,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _FallbackCategoryBadge(
+            category: category,
+            color: guide.accentColor,
+            width: width,
+            height: height,
+          ),
+        ),
+      );
+    } else {
+      content = _FallbackCategoryBadge(
+        category: category,
+        color: guide.accentColor,
+        width: width,
+        height: height,
+      );
+    }
+
+    final framed = Container(
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerLowest,
+        color: Colors.white,
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: style.accentColor.withValues(alpha: 0.4),
+          color: guide.accentColor.withValues(alpha: 0.4),
           width: 1,
         ),
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(9),
-        child: CustomPaint(
-          painter: _DualPoseDemoPainter(
-            poseType: style.poseType,
-            accentColor: style.accentColor,
-            bodyColor: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
-      ),
+      child: content,
     );
 
-    if (!tappable) return widget;
+    if (!tappable) return framed;
 
     return InkWell(
       borderRadius: BorderRadius.circular(10),
@@ -56,213 +75,338 @@ class ExerciseEquipmentBadge extends StatelessWidget {
         exerciseName: exerciseName,
         category: category,
       ),
-      child: widget,
+      child: framed,
     );
   }
 
-  /// 開啟放大版動作姿勢示範視窗
+  /// 開啟放大版動作圖片＋「① 起始姿勢 / ② 發力操作」教學視窗
   static void showExerciseDemoDialog(
     BuildContext context, {
     required String exerciseName,
     required ExerciseCategory category,
   }) {
-    final style = _resolveStyle(exerciseName, category);
+    final guide = _resolveGuide(exerciseName, category);
+
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(exerciseName),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 260,
-              height: 145,
-              decoration: BoxDecoration(
-                color: Theme.of(ctx).colorScheme.surfaceContainerLowest,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: style.accentColor.withValues(alpha: 0.35),
-                ),
+      builder: (ctx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      exerciseName,
+                      style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
               ),
-              child: CustomPaint(
-                painter: _DualPoseDemoPainter(
-                  poseType: style.poseType,
-                  accentColor: style.accentColor,
-                  bodyColor: Theme.of(ctx).colorScheme.onSurfaceVariant,
-                  showLabels: true,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+              const SizedBox(height: 8),
+              if (guide.assetPath != null)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    color: Colors.white,
+                    width: double.infinity,
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: InteractiveViewer(
+                        minScale: 1.0,
+                        maxScale: 3.0,
+                        child: Image.asset(
+                          guide.assetPath!,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
                 Container(
-                  width: 12,
-                  height: 12,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFD94826),
-                    shape: BoxShape.circle,
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 28),
+                  decoration: BoxDecoration(
+                    color: guide.accentColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.fitness_center,
+                        size: 40,
+                        color: guide.accentColor,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        '${category.label}訓練動作',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: guide.accentColor,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  '主要發力肌群：${category.label}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+              if (guide.assetPath != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Center(
+                    child: Text(
+                      '提示：可雙指縮放圖片（左：起始姿勢 ➔ 右：發力姿勢）',
+                      style: Theme.of(ctx).textTheme.bodySmall,
+                    ),
+                  ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              style.tip,
-              textAlign: TextAlign.center,
-              style: Theme.of(ctx).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('了解'),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFFD94826),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    '主要發力肌群：${category.label}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+              const Divider(height: 20),
+              Text(
+                '① 起始姿勢',
+                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: Theme.of(ctx).colorScheme.primary,
+                    ),
+              ),
+              const SizedBox(height: 4),
+              for (final step in guide.startSteps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text('• $step'),
+                ),
+              const SizedBox(height: 10),
+              Text(
+                '② 發力操作',
+                style: Theme.of(ctx).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFFD94826),
+                    ),
+              ),
+              const SizedBox(height: 4),
+              for (final step in guide.actionSteps)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text('• $step'),
+                ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('開始訓練'),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
 
-  static _DemoStyle _resolveStyle(String name, ExerciseCategory category) {
+  static _ExerciseGuide _resolveGuide(String name, ExerciseCategory category) {
     final lower = name.toLowerCase();
     final color = _categoryColor(category);
 
+    // 1. 精準對應 11 張高畫質器材示範圖（避免任何器材畫錯）
+    if (lower.contains('滑輪夾胸') || lower.contains('cable fly')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/cable_fly.jpg',
+        accentColor: color,
+        startSteps: const [
+          '站於雙滑輪龍門架中央，雙腳前後微錯步穩定重心',
+          '雙手握住拉柄向兩側展開，手肘微彎固定角度',
+        ],
+        actionSteps: const [
+          '吐氣時用胸肌帶動雙臂往胸前畫圓合攏',
+          '頂峰停頓 1 秒感受胸肌擠壓，再緩慢控制回放',
+        ],
+      );
+    }
+    if (lower.contains('蝴蝶機') && !lower.contains('反向')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/pec_deck.jpg',
+        accentColor: color,
+        startSteps: const [
+          '調整座椅高度使握把與胸口齊平，背部緊貼椅背',
+          '沉肩挺胸，雙手輕握握把、手肘微彎',
+        ],
+        actionSteps: const [
+          '吐氣將雙臂向胸前夾緊，避免聳肩借力',
+          '吸氣慢速放回至胸肌有拉伸感即可，不讓配重片撞擊',
+        ],
+      );
+    }
+    if (lower.contains('上斜啞鈴') || lower.contains('上斜推胸')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/incline_db_press.jpg',
+        accentColor: color,
+        startSteps: const [
+          '將重訓椅調至約 30°～45° 上斜，肩胛骨收緊貼穩椅背',
+          '雙手持啞鈴置於鎖骨兩側，前臂垂直地面',
+        ],
+        actionSteps: const [
+          '吐氣向上推起啞鈴至胸上方，手肘微彎不完全鎖死',
+          '吸氣穩定下放至上胸兩側，感受上胸拉伸',
+        ],
+      );
+    }
+    if (lower.contains('坐姿推胸') ||
+        lower.contains('平板臥推') ||
+        lower.contains('史密斯平板')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/chest_machine_press.jpg',
+        accentColor: color,
+        startSteps: const [
+          '調整椅高讓握把對齊胸線中下緣，雙腳踩穩地面',
+          '收緊肩胛骨並下壓，保持挺胸不聳肩',
+        ],
+        actionSteps: const [
+          '吐氣將握把往前推出，專注胸大肌發力',
+          '吸氣有控制地收回，維持張力不放鬆',
+        ],
+      );
+    }
+    if (lower.contains('滑輪下拉') || lower.contains('引體')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/lat_pulldown.jpg',
+        accentColor: color,
+        startSteps: const [
+          '雙腿卡穩護墊，雙手寬握拉桿、手臂向上完全伸展',
+          '身體微後傾約 10°～15°，先做沉肩啟動背肌',
+        ],
+        actionSteps: const [
+          '吐氣將手肘往身體兩側下方拉，拉桿靠近上胸鎖骨處',
+          '吸氣緩慢往上放回，感受背闊肌充分伸展',
+        ],
+      );
+    }
+    if (lower.contains('坐姿滑輪划船') || lower.contains('坐姿划船機')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/seated_cable_row.jpg',
+        accentColor: color,
+        startSteps: const [
+          '雙腳踩穩踏板、膝蓋微彎，背部保持挺直中立',
+          '雙手握住握把向前伸直，肩膀自然前送',
+        ],
+        actionSteps: const [
+          '吐氣將手肘貼近身體向後拉至下腹兩側，夾緊肩胛骨',
+          '吸氣緩慢控制回放，避免身體大幅前後晃動借力',
+        ],
+      );
+    }
+    if (lower.contains('腿推') || lower.contains('哈克')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/leg_press.jpg',
+        accentColor: color,
+        startSteps: const [
+          '下背與臀部全程貼緊椅墊，雙腳與肩同寬踩於踏板中央',
+          '腳尖微朝外，解開安全鎖並收緊核心',
+        ],
+        actionSteps: const [
+          '吸氣慢放至膝蓋約 90 度，吐氣用腳掌均勻發力推起',
+          '推到頂端時膝蓋保持微彎，切勿完全鎖死',
+        ],
+      );
+    }
+    if (lower.contains('腿屈伸')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/leg_extension.jpg',
+        accentColor: color,
+        startSteps: const [
+          '調整椅背讓膝蓋關節對齊機器轉軸，泡棉壓於腳踝上方',
+          '雙手握緊座椅兩側把手穩定骨盆',
+        ],
+        actionSteps: const [
+          '吐氣用大腿前側（股四頭肌）發力將雙腿踢直',
+          '頂端停頓 1 秒後，吸氣緩慢下放不甩動',
+        ],
+      );
+    }
+    if (lower.contains('肩推')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/shoulder_press.jpg',
+        accentColor: color,
+        startSteps: const [
+          '坐姿挺胸靠穩椅背，啞鈴／握把置於耳朵兩側高度',
+          '手肘略微內收在身體前側（約 30°），保護肩關節',
+        ],
+        actionSteps: const [
+          '吐氣垂直向上推舉過頭，過程中保持核心收緊不拱腰',
+          '吸氣有控制地放回至耳側高度',
+        ],
+      );
+    }
+    if (lower.contains('側平舉')) {
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/lateral_raise.jpg',
+        accentColor: color,
+        startSteps: const [
+          '雙腳與肩同寬站穩，雙手持啞鈴自然垂放於身體兩側',
+          '手肘保持微彎、肩膀下沉不聳肩',
+        ],
+        actionSteps: const [
+          '吐氣由手肘帶動將雙臂往身體兩側平舉至與肩同高',
+          '頂點略停後緩慢控制下放，重量宜輕穩重感受度',
+        ],
+      );
+    }
     if (lower.contains('跑步機') ||
         lower.contains('treadmill') ||
         lower.contains('登階') ||
         lower.contains('樓梯')) {
-      return _DemoStyle(
-        _DemoPoseType.treadmill,
-        color,
-        '保持核心收緊、目視前方，依坡度／階速與時間調整配速',
+      return _ExerciseGuide(
+        assetPath: 'assets/exercises/treadmill.jpg',
+        accentColor: color,
+        startSteps: const [
+          '站穩跑台兩側邊條再啟動機器，目視前方不低頭看腳',
+          '依體能設定面板坡度刻度（0～15）與速度',
+        ],
+        actionSteps: const [
+          '核心微收、雙臂自然擺動，腳步輕盈落地減少膝蓋衝擊',
+          '結束前先放慢速度降坡度緩和 2～3 分鐘',
+        ],
       );
     }
-    if (lower.contains('飛輪') ||
-        lower.contains('健身車') ||
-        lower.contains('bike')) {
-      return _DemoStyle(
-        _DemoPoseType.bike,
-        color,
-        '調整座墊至與髖部同高，踩踏時膝蓋微彎不鎖死',
-      );
-    }
-    if (lower.contains('滑步') || lower.contains('橢圓')) {
-      return _DemoStyle(
-        _DemoPoseType.elliptical,
-        color,
-        '雙手輕扶握把配合下肢流暢踩踏，腳跟貼穩踏板',
-      );
-    }
-    if (lower.contains('划船機') || lower.contains('rowing')) {
-      return _DemoStyle(
-        _DemoPoseType.rowingMachine,
-        color,
-        '先腿部蹬推、再核心微後傾、最後雙手拉向肋骨下緣',
-      );
-    }
-    if (lower.contains('下拉') || lower.contains('引體') || lower.contains('下壓')) {
-      if (category == ExerciseCategory.triceps) {
-        return _DemoStyle(
-          _DemoPoseType.armCurl,
-          color,
-          '上臂夾緊身體兩側固定不動，專注三頭肌下壓伸展',
-        );
-      }
-      return _DemoStyle(
-        _DemoPoseType.pulldown,
-        color,
-        '沉肩挺胸，手肘向下往身體兩側夾背拉下',
-      );
-    }
-    if (lower.contains('划船') || lower.contains('臉拉')) {
-      return _DemoStyle(
-        _DemoPoseType.seatedRow,
-        color,
-        '保持脊椎中立，向後拉時感受肩胛骨夾緊',
-      );
-    }
-    if (lower.contains('夾胸') || lower.contains('蝴蝶機')) {
-      return _DemoStyle(
-        _DemoPoseType.chestFly,
-        color,
-        '手肘微彎固定角度，用胸肌帶動雙臂往中間合攏',
-      );
-    }
-    if (lower.contains('臥推') ||
-        lower.contains('推胸') ||
-        lower.contains('雙槓') ||
-        lower.contains('伏地挺身') ||
-        lower.contains('推牆')) {
-      return _DemoStyle(
-        _DemoPoseType.benchPress,
-        color,
-        '肩胛骨穩定控制，推起時吐氣感受胸肌與前鋸肌發力',
-      );
-    }
-    if (lower.contains('腿推') || lower.contains('哈克') || lower.contains('臀推')) {
-      return _DemoStyle(
-        _DemoPoseType.legPress,
-        color,
-        '下背與骨盆穩定貼靠，推起時膝蓋不要完全鎖死',
-      );
-    }
-    if (lower.contains('深蹲') || lower.contains('分腿蹲')) {
-      return _DemoStyle(
-        _DemoPoseType.squat,
-        color,
-        '核心繃緊，膝蓋對齊腳尖方向下蹲與起身',
-      );
-    }
-    if (lower.contains('腿屈伸') ||
-        lower.contains('腿後勾') ||
-        lower.contains('提踵') ||
-        lower.contains('髖')) {
-      return _DemoStyle(
-        _DemoPoseType.legMachine,
-        color,
-        '穩定上半身，控制離心下放速度不借力甩動',
-      );
-    }
-    if (lower.contains('肩推')) {
-      return _DemoStyle(
-        _DemoPoseType.shoulderPress,
-        color,
-        '手肘略微內收在身體前側，向上推舉時不聳肩',
-      );
-    }
-    if (lower.contains('側平舉') || lower.contains('反向蝴蝶')) {
-      return _DemoStyle(
-        _DemoPoseType.lateralRaise,
-        color,
-        '重量宜輕穩，由手肘帶動往兩側舉起至與肩同高',
-      );
-    }
-    if (category == ExerciseCategory.biceps ||
-        category == ExerciseCategory.triceps) {
-      return _DemoStyle(
-        _DemoPoseType.armCurl,
-        color,
-        '上臂夾緊身體兩側固定不動，專注前臂彎曲或伸展',
-      );
-    }
-    if (category == ExerciseCategory.core) {
-      return _DemoStyle(
-        _DemoPoseType.corePlank,
-        color,
-        '腹部收緊、骨盆保持中立，避免下背塌陷',
-      );
-    }
-    return _DemoStyle(
-      _DemoPoseType.benchPress,
-      color,
-      '保持動作軌跡穩定與呼吸節奏，控制離心下放',
+
+    // 2. 其他動作使用俐落色塊與精準文字步驟
+    return _ExerciseGuide(
+      assetPath: null,
+      accentColor: color,
+      startSteps: const [
+        '調整器材座椅與配重至適合身高與體能的位置',
+        '收緊核心並保持脊椎中立，雙腳踩穩地面',
+      ],
+      actionSteps: const [
+        '發力時吐氣、專注目標肌群收縮，不聳肩不借力甩動',
+        '還原時吸氣並放慢離心控制速度（約 2 秒）',
+      ],
     );
   }
 
@@ -288,439 +432,57 @@ class ExerciseEquipmentBadge extends StatelessWidget {
   }
 }
 
-enum _DemoPoseType {
-  benchPress,
-  chestFly,
-  pulldown,
-  seatedRow,
-  squat,
-  legPress,
-  legMachine,
-  shoulderPress,
-  lateralRaise,
-  armCurl,
-  corePlank,
-  treadmill,
-  bike,
-  elliptical,
-  rowingMachine,
-}
+class _FallbackCategoryBadge extends StatelessWidget {
+  final ExerciseCategory category;
+  final Color color;
+  final double width;
+  final double height;
 
-class _DemoStyle {
-  final _DemoPoseType poseType;
-  final Color accentColor;
-  final String tip;
-
-  const _DemoStyle(this.poseType, this.accentColor, this.tip);
-}
-
-/// 繪製「左：起始姿勢 ➔ 右：發力姿勢（目標肌群橘紅高亮）」雙圖示
-class _DualPoseDemoPainter extends CustomPainter {
-  final _DemoPoseType poseType;
-  final Color accentColor;
-  final Color bodyColor;
-  final bool showLabels;
-
-  const _DualPoseDemoPainter({
-    required this.poseType,
-    required this.accentColor,
-    required this.bodyColor,
-    this.showLabels = false,
+  const _FallbackCategoryBadge({
+    required this.category,
+    required this.color,
+    required this.width,
+    required this.height,
   });
 
-  static const Color _muscleRed = Color(0xFFD94826);
-
   @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-
-    final bodyPaint = Paint()
-      ..color = bodyColor.withValues(alpha: 0.85)
-      ..strokeWidth = showLabels ? 4.2 : 2.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    final headPaint = Paint()
-      ..color = bodyColor.withValues(alpha: 0.85)
-      ..style = PaintingStyle.fill;
-
-    final equipPaint = Paint()
-      ..color = Colors.grey.shade600
-      ..strokeWidth = showLabels ? 3.2 : 1.6
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final musclePaint = Paint()
-      ..color = _muscleRed
-      ..strokeWidth = showLabels ? 6.0 : 3.2
-      ..strokeCap = StrokeCap.round
-      ..style = PaintingStyle.stroke;
-
-    final muscleFill = Paint()
-      ..color = _muscleRed.withValues(alpha: 0.9)
-      ..style = PaintingStyle.fill;
-
-    // 中間箭頭
-    final arrowPaint = Paint()
-      ..color = accentColor.withValues(alpha: 0.6)
-      ..strokeWidth = showLabels ? 2.0 : 1.1
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(w * 0.47, h * 0.5),
-      Offset(w * 0.53, h * 0.5),
-      arrowPaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.51, h * 0.44),
-      Offset(w * 0.53, h * 0.5),
-      arrowPaint,
-    );
-    canvas.drawLine(
-      Offset(w * 0.51, h * 0.56),
-      Offset(w * 0.53, h * 0.5),
-      arrowPaint,
-    );
-
-    // 左圖區域 [0.04w .. 0.45w] (起始姿勢)
-    _drawPose(
-      canvas,
-      Rect.fromLTWH(w * 0.04, h * 0.08, w * 0.41, h * 0.84),
-      isEndPose: false,
-      bodyPaint: bodyPaint,
-      headPaint: headPaint,
-      equipPaint: equipPaint,
-      musclePaint: musclePaint,
-      muscleFill: muscleFill,
-    );
-
-    // 右圖區域 [0.55w .. 0.96w] (發力姿勢)
-    _drawPose(
-      canvas,
-      Rect.fromLTWH(w * 0.55, h * 0.08, w * 0.41, h * 0.84),
-      isEndPose: true,
-      bodyPaint: bodyPaint,
-      headPaint: headPaint,
-      equipPaint: equipPaint,
-      musclePaint: musclePaint,
-      muscleFill: muscleFill,
-    );
-
-    if (showLabels) {
-      _drawText(canvas, '起始', Offset(w * 0.19, h * 0.84));
-      _drawText(canvas, '發力', Offset(w * 0.70, h * 0.84));
-    }
-  }
-
-  void _drawText(Canvas canvas, String text, Offset offset) {
-    final tp = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: TextStyle(
-          color: bodyColor,
-          fontSize: 11,
-          fontWeight: FontWeight.bold,
-        ),
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(9),
       ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    tp.paint(canvas, offset);
-  }
-
-  void _drawPose(
-    Canvas canvas,
-    Rect box, {
-    required bool isEndPose,
-    required Paint bodyPaint,
-    required Paint headPaint,
-    required Paint equipPaint,
-    required Paint musclePaint,
-    required Paint muscleFill,
-  }) {
-    final l = box.left;
-    final t = box.top;
-    final w = box.width;
-    final h = box.height;
-    final headR = (w < h ? w : h) * 0.095;
-
-    switch (poseType) {
-      case _DemoPoseType.benchPress:
-      case _DemoPoseType.chestFly:
-        // 長椅
-        canvas.drawLine(
-          Offset(l + w * 0.12, t + h * 0.68),
-          Offset(l + w * 0.88, t + h * 0.68),
-          equipPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.25, t + h * 0.68),
-          Offset(l + w * 0.25, t + h * 0.88),
-          equipPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.75, t + h * 0.68),
-          Offset(l + w * 0.75, t + h * 0.88),
-          equipPaint,
-        );
-        // 仰臥人體
-        canvas.drawCircle(Offset(l + w * 0.22, t + h * 0.56), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.28, t + h * 0.62),
-          Offset(l + w * 0.68, t + h * 0.62),
-          bodyPaint,
-        );
-        // 胸肌高亮
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: Offset(l + w * 0.42, t + h * 0.58),
-            width: w * 0.16,
-            height: h * 0.1,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.fitness_center, size: 18, color: color),
+          const SizedBox(height: 2),
+          Text(
+            category.label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
           ),
-          muscleFill,
-        );
-        // 腿
-        canvas.drawLine(
-          Offset(l + w * 0.68, t + h * 0.62),
-          Offset(l + w * 0.85, t + h * 0.85),
-          bodyPaint,
-        );
-        // 手臂 + 啞鈴
-        final handY = isEndPose ? t + h * 0.22 : t + h * 0.42;
-        canvas.drawLine(
-          Offset(l + w * 0.4, t + h * 0.58),
-          Offset(l + w * 0.4, handY),
-          bodyPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.28, handY),
-          Offset(l + w * 0.52, handY),
-          equipPaint,
-        );
-        canvas.drawCircle(Offset(l + w * 0.28, handY), headR * 0.75, headPaint);
-        canvas.drawCircle(Offset(l + w * 0.52, handY), headR * 0.75, headPaint);
-        break;
-
-      case _DemoPoseType.pulldown:
-        // 滑輪下拉桿
-        final barY = isEndPose ? t + h * 0.36 : t + h * 0.16;
-        canvas.drawLine(
-          Offset(l + w * 0.2, barY),
-          Offset(l + w * 0.8, barY),
-          equipPaint,
-        );
-        // 坐姿人體
-        canvas.drawCircle(Offset(l + w * 0.5, t + h * 0.34), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.5, t + h * 0.42),
-          Offset(l + w * 0.5, t + h * 0.74),
-          bodyPaint,
-        );
-        // 背肌高亮
-        canvas.drawLine(
-          Offset(l + w * 0.46, t + h * 0.46),
-          Offset(l + w * 0.54, t + h * 0.62),
-          musclePaint,
-        );
-        // 雙手抓握
-        canvas.drawLine(
-          Offset(l + w * 0.42, t + h * 0.45),
-          Offset(l + w * 0.28, barY),
-          bodyPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.58, t + h * 0.45),
-          Offset(l + w * 0.72, barY),
-          bodyPaint,
-        );
-        break;
-
-      case _DemoPoseType.seatedRow:
-      case _DemoPoseType.rowingMachine:
-        // 坐姿划船
-        canvas.drawCircle(Offset(l + w * 0.35, t + h * 0.32), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.35, t + h * 0.4),
-          Offset(l + w * 0.35, t + h * 0.72),
-          bodyPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.35, t + h * 0.72),
-          Offset(l + w * 0.78, t + h * 0.72),
-          bodyPaint,
-        );
-        // 背肌高亮
-        canvas.drawLine(
-          Offset(l + w * 0.33, t + h * 0.44),
-          Offset(l + w * 0.33, t + h * 0.62),
-          musclePaint,
-        );
-        // 手臂拉握把
-        final gripX = isEndPose ? l + w * 0.45 : l + w * 0.74;
-        canvas.drawLine(
-          Offset(l + w * 0.37, t + h * 0.46),
-          Offset(gripX, t + h * 0.5),
-          bodyPaint,
-        );
-        canvas.drawLine(
-          Offset(gripX, t + h * 0.44),
-          Offset(l + w * 0.9, t + h * 0.5),
-          equipPaint,
-        );
-        break;
-
-      case _DemoPoseType.squat:
-      case _DemoPoseType.legPress:
-      case _DemoPoseType.legMachine:
-        final hipY = isEndPose ? t + h * 0.62 : t + h * 0.46;
-        final headY = hipY - h * 0.26;
-        canvas.drawCircle(Offset(l + w * 0.46, headY), headR, headPaint);
-        // 軀幹
-        canvas.drawLine(
-          Offset(l + w * 0.46, headY + headR),
-          Offset(l + w * 0.42, hipY),
-          bodyPaint,
-        );
-        // 大腿高亮
-        canvas.drawLine(
-          Offset(l + w * 0.42, hipY),
-          Offset(l + w * 0.64, t + h * 0.68),
-          musclePaint,
-        );
-        // 小腿
-        canvas.drawLine(
-          Offset(l + w * 0.64, t + h * 0.68),
-          Offset(l + w * 0.54, t + h * 0.88),
-          bodyPaint,
-        );
-        // 槓鈴
-        canvas.drawLine(
-          Offset(l + w * 0.22, headY + headR * 1.4),
-          Offset(l + w * 0.72, headY + headR * 1.4),
-          equipPaint,
-        );
-        break;
-
-      case _DemoPoseType.shoulderPress:
-      case _DemoPoseType.lateralRaise:
-        canvas.drawCircle(Offset(l + w * 0.5, t + h * 0.28), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.5, t + h * 0.36),
-          Offset(l + w * 0.5, t + h * 0.78),
-          bodyPaint,
-        );
-        // 肩部高亮
-        canvas.drawCircle(
-          Offset(l + w * 0.4, t + h * 0.4),
-          headR * 0.75,
-          muscleFill,
-        );
-        canvas.drawCircle(
-          Offset(l + w * 0.6, t + h * 0.4),
-          headR * 0.75,
-          muscleFill,
-        );
-        // 手臂動作
-        final armEndY = poseType == _DemoPoseType.shoulderPress
-            ? (isEndPose ? t + h * 0.14 : t + h * 0.34)
-            : (isEndPose ? t + h * 0.38 : t + h * 0.6);
-        final armEndXOffset =
-            poseType == _DemoPoseType.shoulderPress ? w * 0.18 : w * 0.32;
-        canvas.drawLine(
-          Offset(l + w * 0.42, t + h * 0.4),
-          Offset(l + w * 0.5 - armEndXOffset, armEndY),
-          bodyPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.58, t + h * 0.4),
-          Offset(l + w * 0.5 + armEndXOffset, armEndY),
-          bodyPaint,
-        );
-        break;
-
-      case _DemoPoseType.armCurl:
-        canvas.drawCircle(Offset(l + w * 0.45, t + h * 0.25), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.45, t + h * 0.34),
-          Offset(l + w * 0.45, t + h * 0.78),
-          bodyPaint,
-        );
-        // 上臂高亮
-        canvas.drawLine(
-          Offset(l + w * 0.47, t + h * 0.38),
-          Offset(l + w * 0.5, t + h * 0.55),
-          musclePaint,
-        );
-        // 前臂彎舉
-        final handX = isEndPose ? l + w * 0.56 : l + w * 0.52;
-        final handY = isEndPose ? t + h * 0.38 : t + h * 0.7;
-        canvas.drawLine(
-          Offset(l + w * 0.5, t + h * 0.55),
-          Offset(handX, handY),
-          bodyPaint,
-        );
-        canvas.drawCircle(Offset(handX, handY), headR * 0.7, equipPaint);
-        break;
-
-      case _DemoPoseType.corePlank:
-        // 瑜珈墊 + 撐體
-        canvas.drawLine(
-          Offset(l + w * 0.1, t + h * 0.76),
-          Offset(l + w * 0.9, t + h * 0.76),
-          equipPaint,
-        );
-        canvas.drawCircle(Offset(l + w * 0.25, t + h * 0.52), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.32, t + h * 0.56),
-          Offset(l + w * 0.78, t + h * 0.68),
-          musclePaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.32, t + h * 0.56),
-          Offset(l + w * 0.28, t + h * 0.74),
-          bodyPaint,
-        );
-        break;
-
-      case _DemoPoseType.treadmill:
-      case _DemoPoseType.bike:
-      case _DemoPoseType.elliptical:
-        // 跑步機跑台（發力圖呈現坡度抬升）
-        final slopeLift = isEndPose ? h * 0.12 : 0.0;
-        canvas.drawLine(
-          Offset(l + w * 0.15, t + h * 0.8),
-          Offset(l + w * 0.82, t + h * 0.76 - slopeLift),
-          equipPaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.76, t + h * 0.76 - slopeLift),
-          Offset(l + w * 0.84, t + h * 0.32),
-          equipPaint,
-        );
-        canvas.drawCircle(Offset(l + w * 0.48, t + h * 0.26), headR, headPaint);
-        canvas.drawLine(
-          Offset(l + w * 0.48, t + h * 0.35),
-          Offset(l + w * 0.46, t + h * 0.56),
-          bodyPaint,
-        );
-        // 腿部跑步動作高亮
-        canvas.drawLine(
-          Offset(l + w * 0.46, t + h * 0.56),
-          Offset(l + w * (isEndPose ? 0.62 : 0.34), t + h * 0.74),
-          musclePaint,
-        );
-        canvas.drawLine(
-          Offset(l + w * 0.46, t + h * 0.56),
-          Offset(l + w * (isEndPose ? 0.32 : 0.58), t + h * 0.75),
-          bodyPaint,
-        );
-        break;
-    }
+        ],
+      ),
+    );
   }
+}
 
-  @override
-  bool shouldRepaint(covariant _DualPoseDemoPainter oldDelegate) =>
-      oldDelegate.poseType != poseType ||
-      oldDelegate.accentColor != accentColor ||
-      oldDelegate.showLabels != showLabels;
+class _ExerciseGuide {
+  final String? assetPath;
+  final Color accentColor;
+  final List<String> startSteps;
+  final List<String> actionSteps;
+
+  const _ExerciseGuide({
+    required this.assetPath,
+    required this.accentColor,
+    required this.startSteps,
+    required this.actionSteps,
+  });
 }
