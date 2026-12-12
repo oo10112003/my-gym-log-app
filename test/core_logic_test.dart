@@ -74,6 +74,18 @@ void main() {
       expect(kcal, lessThan(450));
     });
 
+    test('跑步機依距離、坡度與時間估算熱量', () {
+      // 70kg、4km / 30分鐘 (=8 km/h)、坡度 2%
+      final kcal = FitnessCalculator.estimateTreadmillCaloriesByDistance(
+        bodyWeightKg: 70,
+        distanceKm: 4.0,
+        inclinePercent: 2.0,
+        durationMinutes: 30,
+      );
+      expect(kcal, greaterThan(250));
+      expect(kcal, lessThan(450));
+    });
+
     test('重訓期間即時累積熱量估算', () {
       final kcal = FitnessCalculator.estimateStrengthWorkoutCalories(
         bodyWeightKg: 70,

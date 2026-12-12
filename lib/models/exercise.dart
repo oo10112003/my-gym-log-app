@@ -30,6 +30,7 @@ class Exercise {
   final ExerciseCategory category;
   final bool isCustom;
   final WeightUnit defaultUnit;
+  final int? restSeconds;
   final String notes;
 
   const Exercise({
@@ -38,6 +39,7 @@ class Exercise {
     required this.category,
     this.isCustom = false,
     this.defaultUnit = WeightUnit.kg,
+    this.restSeconds,
     this.notes = '',
   });
 
@@ -47,6 +49,8 @@ class Exercise {
     ExerciseCategory? category,
     bool? isCustom,
     WeightUnit? defaultUnit,
+    int? restSeconds,
+    bool clearRestSeconds = false,
     String? notes,
   }) {
     return Exercise(
@@ -55,6 +59,8 @@ class Exercise {
       category: category ?? this.category,
       isCustom: isCustom ?? this.isCustom,
       defaultUnit: defaultUnit ?? this.defaultUnit,
+      restSeconds:
+          clearRestSeconds ? null : (restSeconds ?? this.restSeconds),
       notes: notes ?? this.notes,
     );
   }
@@ -65,16 +71,19 @@ class Exercise {
         'category': category.name,
         'isCustom': isCustom,
         'defaultUnit': defaultUnit.name,
+        if (restSeconds != null) 'restSeconds': restSeconds,
         'notes': notes,
       };
 
   factory Exercise.fromJson(Map<String, dynamic> json) {
+    final rawRest = (json['restSeconds'] as num?)?.toInt();
     return Exercise(
       id: json['id'] as String? ?? '',
       name: json['name'] as String? ?? '未命名動作',
       category: ExerciseCategory.fromString(json['category'] as String?),
       isCustom: json['isCustom'] as bool? ?? false,
       defaultUnit: WeightUnit.fromString(json['defaultUnit'] as String?),
+      restSeconds: (rawRest != null && rawRest >= 5) ? rawRest : null,
       notes: json['notes'] as String? ?? '',
     );
   }

@@ -189,6 +189,25 @@ class FitnessCalculator {
     return totalKcal < 0 ? 0.0 : totalKcal;
   }
 
+  /// 依距離（km）、坡度（%）與時間（分鐘）估算跑步機熱量
+  static double estimateTreadmillCaloriesByDistance({
+    required double bodyWeightKg,
+    required double distanceKm,
+    required double inclinePercent,
+    required double durationMinutes,
+  }) {
+    if (bodyWeightKg <= 0 || distanceKm <= 0 || durationMinutes <= 0) {
+      return 0.0;
+    }
+    final speedKmh = distanceKm / (durationMinutes / 60.0);
+    return estimateTreadmillCalories(
+      bodyWeightKg: bodyWeightKg,
+      speedKmh: speedKmh,
+      inclinePercent: inclinePercent,
+      durationMinutes: durationMinutes,
+    );
+  }
+
   /// 重訓期間即時累積熱量估算（kcal）
   /// 結合訓練時長（基礎重訓代謝 3.5 METs）與已完成組數的額外做功消耗
   static double estimateStrengthWorkoutCalories({
@@ -226,7 +245,8 @@ class FitnessCalculator {
     for (final session in sortedSessions) {
       final setsInSessionByCat = <ExerciseCategory, int>{};
       for (final ex in session.exercises) {
-        final completed = ex.sets.where((s) => s.isCompleted).length;
+        final completed =
+            ex.sets.where((s) => s.isCompleted && !s.isWarmup).length;
         if (completed <= 0) continue;
         final cat = categoryByExerciseId[ex.exerciseId];
         if (cat == null) continue;
@@ -360,5 +380,57 @@ class FitnessCalculator {
       thisMonthCount: thisMonthCount,
       dailyCategoryVolumes: daily,
     );
+  }
+
+  /// 一鍵產生可貼上至 LINE／記事本的簡潔訓練戰報純文字
+  static String formatWorkoutReportText(
+    WorkoutSession session, {
+    double bodyWeightKg = 70.0,
+  }) {
+    final d = session.date;
+    final dateStr =
+        '${d.year}/${d.month.toString().padLeft(2, '0')}/${d.day.toString().padLeft(2, '0')}';
+    final mins = session.durationSeconds ~/ 60;
+    final strengthKcal = estimateStrengthWorkoutCalories(
+      bodyWeightKg: bodyWeightKg,
+      elapsedSeconds: session.durationSeconds,
+      completedSetsCount: session.completedSetsCount,
+    );
+    double cardioKcal = 0.0;
+    for (final ex in session.exercises) {
+      for (final s in ex.sets) {
+        if (s.isCompleted && s.caloriesKcal != null) {
+          cardioKcal += s.caloriesKcal!;
+        }
+      }
+    }
+    final totalKcal = (strengthKcal + cardioKcal).round();
+
+    final buf = StringBuffer()
+      ..writeln('🏋️ MyGymLog 訓練戰報（$dateStr）')
+      ..writeln('課表：${session.routineName}')
+      ..writeln(
+        '時長：$mins 分鐘 • 正式組數：${session.completedSetsCount} 組 • 總訓練量：${roundToDecimals(session.totalVolumeKg)} kg',
+      )
+      ..writeln('預估消耗：約 $totalKcal kcal');
+
+    if (session.prCount > 0) {
+      buf.writeln('🏆 本次共突破 ${session.prCount} 項個人最佳紀錄（PR）！');
+    }
+    buf.writeln('---');
+    for (final ex in session.exercises) {
+      final completed = ex.sets.where((s) => s.isCompleted).toList();
+      if (completed.isEmpty) continue;
+      final setsText = completed.map((s) {
+        if (s.durationMinutes != null) {
+          return '坡度${(s.inclinePercent ?? 0).toStringAsFixed(0)}/${(s.durationMinutes ?? 0).toStringAsFixed(0)}分/${(s.distanceKm ?? 0).toStringAsFixed(1)}km';
+        }
+        final prefix = s.isWarmup ? '[熱身]' : '';
+        final prTag = s.isPR ? '🏆' : '';
+        return '$prefix${s.weight}${s.unit.label}×${s.reps}$prTag';
+      }).join('、');
+      buf.writeln('• ${ex.exerciseName}：$setsText');
+    }
+    return buf.toString().trim();
   }
 }

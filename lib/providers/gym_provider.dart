@@ -35,6 +35,7 @@ class GymProvider extends ChangeNotifier {
   bool _isRestRunning = false;
   bool _isRestVisible = false;
   int _lastBeepSecond = -1;
+  String? _activeRestExerciseId;
 
   GymProvider(this._storage) {
     loadAll();
@@ -74,6 +75,19 @@ class GymProvider extends ChangeNotifier {
   PersonalRecord? getPRForExercise(String exerciseId) =>
       _personalRecords[exerciseId];
 
+  /// 查詢某動作最近一次已完成訓練的組數紀錄（用於自動帶入預設重量與次數）
+  List<WorkoutSet>? getLastSetsForExercise(String exerciseId) {
+    for (final session in _workoutSessions) {
+      for (final ex in session.exercises) {
+        if (ex.exerciseId == exerciseId) {
+          final completed = ex.sets.where((s) => s.isCompleted).toList();
+          if (completed.isNotEmpty) return completed;
+        }
+      }
+    }
+    return null;
+  }
+
   /// 取得各肌群目前的修復與疲勞程度列表
   List<MuscleRecoveryInfo> get muscleRecoveryList =>
       FitnessCalculator.calculateMuscleRecovery(
@@ -101,6 +115,24 @@ class GymProvider extends ChangeNotifier {
   bool get isRestTimerVisible => _isRestVisible;
   bool get isRestTimerRunning => _isRestRunning;
   int get restTotalSeconds => _restTotalSeconds;
+  String? get activeRestExerciseId => _activeRestExerciseId;
+
+  /// 取得某動作記憶的休息秒數（若未個別設定則使用全域預設）
+  int getRestSecondsForExercise(String? exerciseId) {
+    if (exerciseId != null) {
+      final ex = findExerciseById(exerciseId);
+      if (ex?.restSeconds != null) return ex!.restSeconds!;
+    }
+    return _settings.defaultRestSeconds;
+  }
+
+  /// 記憶並儲存特定動作的專屬休息秒數
+  Future<void> setExerciseRestSeconds(String exerciseId, int seconds) async {
+    final safe = seconds.clamp(15, 600);
+    final ex = findExerciseById(exerciseId);
+    if (ex == null) return;
+    await updateExercise(ex.copyWith(restSeconds: safe));
+  }
 
   int get restRemainingSeconds {
     if (_isRestRunning && _restEndTime != null) {
@@ -111,8 +143,12 @@ class GymProvider extends ChangeNotifier {
     return _restPausedSeconds;
   }
 
-  void startRestTimer([int? seconds]) {
-    final target = (seconds ?? _settings.defaultRestSeconds).clamp(5, 3600);
+  void startRestTimer([int? seconds, String? exerciseId]) {
+    if (exerciseId != null) {
+      _activeRestExerciseId = exerciseId;
+    }
+    final target = (seconds ?? getRestSecondsForExercise(_activeRestExerciseId))
+        .clamp(5, 3600);
     _restTotalSeconds = target;
     _restPausedSeconds = target;
     _restEndTime = DateTime.now().add(Duration(seconds: target));
@@ -175,6 +211,7 @@ class GymProvider extends ChangeNotifier {
     _restEndTime = null;
     _restPausedSeconds = 0;
     _lastBeepSecond = -1;
+    _activeRestExerciseId = null;
     NotificationService.instance.cancelRestTimerNotification();
     notifyListeners();
   }
@@ -185,11 +222,11 @@ class GymProvider extends ChangeNotifier {
       if (!_isRestRunning) return;
       final remaining = restRemainingSeconds;
 
-      // 最後 5 秒提示音與震動提醒
+      // 最後 5 秒提示音與強震動提醒（改用較明顯的 alert 音效）
       if (remaining >= 1 && remaining <= 5 && remaining != _lastBeepSecond) {
         _lastBeepSecond = remaining;
-        SystemSound.play(SystemSoundType.click);
-        HapticFeedback.selectionClick();
+        SystemSound.play(SystemSoundType.alert);
+        HapticFeedback.mediumImpact();
       }
 
       if (remaining <= 0) {
@@ -207,7 +244,10 @@ class GymProvider extends ChangeNotifier {
     _restPausedSeconds = 0;
     _lastBeepSecond = -1;
     SystemSound.play(SystemSoundType.alert);
-    HapticFeedback.heavyImpact();
+    HapticFeedback.vibrate();
+    Future.delayed(const Duration(milliseconds: 350), () {
+      HapticFeedback.vibrate();
+    });
     notifyListeners();
   }
 
@@ -300,7 +340,10 @@ class GymProvider extends ChangeNotifier {
       var currentPR = updatedRecords[ex.exerciseId];
 
       for (final set in ex.sets) {
-        if (!set.isCompleted || set.weight <= 0 || set.reps <= 0) {
+        if (!set.isCompleted ||
+            set.isWarmup ||
+            set.weight <= 0 ||
+            set.reps <= 0) {
           updatedSets.add(set.copyWith(isPR: false));
           continue;
         }
@@ -364,7 +407,10 @@ class GymProvider extends ChangeNotifier {
     for (final session in chronological) {
       for (final ex in session.exercises) {
         for (final set in ex.sets) {
-          if (!set.isCompleted || set.weight <= 0 || set.reps <= 0) continue;
+          if (!set.isCompleted ||
+              set.isWarmup ||
+              set.weight <= 0 ||
+              set.reps <= 0) continue;
           final existing = recalculated[ex.exerciseId];
           final eval = FitnessCalculator.evaluatePR(
             weight: set.weight,

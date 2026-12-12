@@ -45,6 +45,31 @@ class DefaultData {
           category: ExerciseCategory.chest,
           defaultUnit: WeightUnit.kg,
         ),
+        Exercise(
+          id: 'ex_chest_wall_pushup',
+          name: '徒手牆壁推牆（前鋸肌訓練）',
+          category: ExerciseCategory.chest,
+          defaultUnit: WeightUnit.kg,
+          notes: '雙手撐牆與肩同寬，手臂保持伸直將肩胛骨向前推開',
+        ),
+        Exercise(
+          id: 'ex_chest_incline_machine_press',
+          name: '器械上斜推胸（Hammer）',
+          category: ExerciseCategory.chest,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_chest_smith_bench_press',
+          name: '史密斯平板／上斜臥推',
+          category: ExerciseCategory.chest,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_chest_push_up',
+          name: '標準伏地挺身（徒手）',
+          category: ExerciseCategory.chest,
+          defaultUnit: WeightUnit.kg,
+        ),
 
         // 背部 Back
         Exercise(
@@ -80,6 +105,30 @@ class DefaultData {
         Exercise(
           id: 'ex_back_deadlift',
           name: '傳統硬舉',
+          category: ExerciseCategory.back,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_back_machine_row',
+          name: '器械坐姿划船機',
+          category: ExerciseCategory.back,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_back_assisted_pull_up',
+          name: '輔助引體向上機',
+          category: ExerciseCategory.back,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_back_straight_arm_pulldown',
+          name: '直臂滑輪下壓',
+          category: ExerciseCategory.back,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_back_extension',
+          name: '山羊挺身（羅馬椅下背）',
           category: ExerciseCategory.back,
           defaultUnit: WeightUnit.kg,
         ),
@@ -127,6 +176,30 @@ class DefaultData {
           category: ExerciseCategory.legs,
           defaultUnit: WeightUnit.kg,
         ),
+        Exercise(
+          id: 'ex_legs_hack_squat',
+          name: '哈克深蹲機（Hack Squat）',
+          category: ExerciseCategory.legs,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_legs_smith_squat',
+          name: '史密斯深蹲',
+          category: ExerciseCategory.legs,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_legs_hip_thrust',
+          name: '器械／槓鈴臀推',
+          category: ExerciseCategory.legs,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_legs_hip_abduction',
+          name: '坐姿髖外展／內收（開合腿機）',
+          category: ExerciseCategory.legs,
+          defaultUnit: WeightUnit.kg,
+        ),
 
         // 肩部 Shoulders
         Exercise(
@@ -150,6 +223,24 @@ class DefaultData {
         Exercise(
           id: 'ex_shoulders_reverse_pec_deck',
           name: '反向蝴蝶機（後三角）',
+          category: ExerciseCategory.shoulders,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_shoulders_machine_press',
+          name: '器械坐姿肩推機',
+          category: ExerciseCategory.shoulders,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_shoulders_cable_lateral_raise',
+          name: '滑輪單臂側平舉',
+          category: ExerciseCategory.shoulders,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_shoulders_front_raise',
+          name: '啞鈴／槓片前平舉',
           category: ExerciseCategory.shoulders,
           defaultUnit: WeightUnit.kg,
         ),
@@ -179,6 +270,12 @@ class DefaultData {
           category: ExerciseCategory.biceps,
           defaultUnit: WeightUnit.kg,
         ),
+        Exercise(
+          id: 'ex_biceps_preacher_curl',
+          name: '牧師椅／器械二頭彎舉',
+          category: ExerciseCategory.biceps,
+          defaultUnit: WeightUnit.kg,
+        ),
 
         // 三頭肌 Triceps
         Exercise(
@@ -199,6 +296,12 @@ class DefaultData {
           category: ExerciseCategory.triceps,
           defaultUnit: WeightUnit.kg,
         ),
+        Exercise(
+          id: 'ex_triceps_machine_dip',
+          name: '器械坐姿三頭下壓機',
+          category: ExerciseCategory.triceps,
+          defaultUnit: WeightUnit.kg,
+        ),
 
         // 核心 Core
         Exercise(
@@ -216,6 +319,18 @@ class DefaultData {
         Exercise(
           id: 'ex_core_cable_crunch',
           name: '跪姿繩索捲腹',
+          category: ExerciseCategory.core,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_core_ab_machine',
+          name: '器械捲腹機（Ab Crunch）',
+          category: ExerciseCategory.core,
+          defaultUnit: WeightUnit.kg,
+        ),
+        Exercise(
+          id: 'ex_core_russian_twist',
+          name: '俄羅斯轉體（徒手／藥球）',
           category: ExerciseCategory.core,
           defaultUnit: WeightUnit.kg,
         ),
@@ -246,13 +361,19 @@ class DefaultData {
           category: ExerciseCategory.cardio,
           defaultUnit: WeightUnit.kg,
         ),
+        Exercise(
+          id: 'ex_cardio_stairmaster',
+          name: '登階機／樓梯機（StairMaster）',
+          category: ExerciseCategory.cardio,
+          defaultUnit: WeightUnit.kg,
+        ),
       ];
 
-  /// 內建經典課表（含：胸／背／腿／肩四大部位基本器材課表 + 台灣健身網紅推薦新手全身入門 A/B）
+  /// 內建四大部位基本器材課表（胸／背／腿／肩）
   static List<Routine> get defaultRoutines => const [
         Routine(
           id: 'routine_chest_basic',
-          name: '胸部基本器材（新手 3~4 組 × 12 下）',
+          name: '胸部基本器材（3~4 組 × 12 下）',
           notes: '固定器械優先建立胸肌發力感，安全好上手',
           items: [
             RoutineItem(exerciseId: 'ex_chest_machine_press', targetSets: 4),
@@ -263,8 +384,8 @@ class DefaultData {
         ),
         Routine(
           id: 'routine_back_basic',
-          name: '背部基本器材（新手 3~4 組 × 12 下）',
-          notes: '先學垂直下拉與水平划船，改善圓肩駝背',
+          name: '背部基本器材（3~4 組 × 12 下）',
+          notes: '垂直下拉與水平划船搭配，強化背闊肌與改善駝背',
           items: [
             RoutineItem(exerciseId: 'ex_back_lat_pulldown', targetSets: 4),
             RoutineItem(exerciseId: 'ex_back_seated_cable_row', targetSets: 4),
@@ -274,8 +395,8 @@ class DefaultData {
         ),
         Routine(
           id: 'routine_legs_basic',
-          name: '腿部基本器材（新手 3~4 組 × 12~15 下）',
-          notes: '以腿推機與固定器械為主，降低腰背受傷風險',
+          name: '腿部基本器材（3~4 組 × 12~15 下）',
+          notes: '以腿推機與固定器械為主，安全強化下肢肌群',
           items: [
             RoutineItem(exerciseId: 'ex_legs_leg_press', targetSets: 4),
             RoutineItem(exerciseId: 'ex_legs_leg_extension', targetSets: 3),
@@ -285,7 +406,7 @@ class DefaultData {
         ),
         Routine(
           id: 'routine_shoulders_basic',
-          name: '肩部基本器材（新手 3~4 組 × 12~15 下）',
+          name: '肩部基本器材（3~4 組 × 12~15 下）',
           notes: '涵蓋前、中、後三角肌完整立體感，側平舉重量宜輕穩',
           items: [
             RoutineItem(exerciseId: 'ex_shoulders_ohp', targetSets: 4),
@@ -295,29 +416,6 @@ class DefaultData {
               targetSets: 3,
             ),
             RoutineItem(exerciseId: 'ex_shoulders_face_pull', targetSets: 3),
-          ],
-        ),
-        Routine(
-          id: 'routine_beginner_fullbody_a',
-          name: '網紅推薦・新手全身課表 A（一週 2~3 練）',
-          notes: '結合胸背腿肩大肌群，每組 12~15 下、休 60~90 秒',
-          items: [
-            RoutineItem(exerciseId: 'ex_back_seated_cable_row', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_chest_machine_press', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_legs_leg_press', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_shoulders_lateral_raise', targetSets: 3),
-          ],
-        ),
-        Routine(
-          id: 'routine_beginner_fullbody_b',
-          name: '網紅推薦・新手全身課表 B（一週 2~3 練）',
-          notes: '與課表 A 輪流交替訓練，全面刺激各肌群',
-          items: [
-            RoutineItem(exerciseId: 'ex_back_lat_pulldown', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_chest_incline_db_press', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_legs_leg_extension', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_shoulders_ohp', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_core_plank', targetSets: 3),
           ],
         ),
       ];

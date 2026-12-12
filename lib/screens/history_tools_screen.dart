@@ -23,11 +23,12 @@ class HistoryToolsScreen extends StatefulWidget {
 
 class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
   late final TextEditingController _weightController;
-  late final TextEditingController _speedController;
   late final TextEditingController _inclineController;
   late final TextEditingController _durationController;
+  late final TextEditingController _distanceController;
 
   double _estimatedKcal = 0.0;
+  double _avgSpeedKmh = 0.0;
 
   @override
   void initState() {
@@ -35,31 +36,36 @@ class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
     final latestWeight = widget.gymProvider.latestBodyWeight?.weightKg ?? 70.0;
     _weightController =
         TextEditingController(text: latestWeight.toStringAsFixed(1));
-    _speedController = TextEditingController(text: '6.0');
     _inclineController = TextEditingController(text: '3.0');
     _durationController = TextEditingController(text: '30');
+    _distanceController = TextEditingController(text: '3.0');
     _recalculateCalories();
   }
 
   @override
   void dispose() {
     _weightController.dispose();
-    _speedController.dispose();
     _inclineController.dispose();
     _durationController.dispose();
+    _distanceController.dispose();
     super.dispose();
   }
 
   void _recalculateCalories() {
-    final weight = double.tryParse(_weightController.text) ?? 0.0;
-    final speed = double.tryParse(_speedController.text) ?? 0.0;
-    final incline = double.tryParse(_inclineController.text) ?? 0.0;
-    final duration = double.tryParse(_durationController.text) ?? 0.0;
+    final weight =
+        (double.tryParse(_weightController.text) ?? 0.0).clamp(0.0, 100.0);
+    final incline =
+        (double.tryParse(_inclineController.text) ?? 0.0).clamp(0.0, 15.0);
+    final duration =
+        (double.tryParse(_durationController.text) ?? 0.0).clamp(0.0, 300.0);
+    final distance =
+        (double.tryParse(_distanceController.text) ?? 0.0).clamp(0.0, 100.0);
 
     setState(() {
-      _estimatedKcal = FitnessCalculator.estimateTreadmillCalories(
+      _avgSpeedKmh = duration > 0 ? (distance / (duration / 60.0)) : 0.0;
+      _estimatedKcal = FitnessCalculator.estimateTreadmillCaloriesByDistance(
         bodyWeightKg: weight,
-        speedKmh: speed,
+        distanceKm: distance,
         inclinePercent: incline,
         durationMinutes: duration,
       );
@@ -195,11 +201,35 @@ class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
           controller: scrollController,
           padding: const EdgeInsets.all(20),
           children: [
-            Text(
-              session.routineName,
-              style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    session.routineName,
+                    style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
+                ),
+                TextButton.icon(
+                  onPressed: () async {
+                    final report = FitnessCalculator.formatWorkoutReportText(
+                      session,
+                      bodyWeightKg:
+                          widget.gymProvider.latestBodyWeight?.weightKg ?? 70.0,
+                    );
+                    await Clipboard.setData(ClipboardData(text: report));
+                    if (ctx.mounted) {
+                      ScaffoldMessenger.of(ctx).showSnackBar(
+                        const SnackBar(content: Text('已複製訓練戰報到剪貼簿！')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: const Text('複製戰報'),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(
@@ -223,7 +253,9 @@ class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
                       children: [
                         Text('第 ${i + 1} 組：'),
                         Text(
-                          '${ex.sets[i].weight} ${ex.sets[i].unit.label} × ${ex.sets[i].reps} 下',
+                          ex.sets[i].durationMinutes != null
+                              ? '坡度 ${(ex.sets[i].inclinePercent ?? 0).toStringAsFixed(1)}% • ${(ex.sets[i].durationMinutes ?? 0).toStringAsFixed(0)} 分 • ${(ex.sets[i].distanceKm ?? 0).toStringAsFixed(1)} km（約 ${(ex.sets[i].caloriesKcal ?? 0).round()} kcal）'
+                              : '${ex.sets[i].isWarmup ? '[熱身] ' : ''}${ex.sets[i].weight} ${ex.sets[i].unit.label} × ${ex.sets[i].reps} 下',
                           style: const TextStyle(fontWeight: FontWeight.w500),
                         ),
                         if (ex.sets[i].isPR)
@@ -290,98 +322,103 @@ class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
     final colorScheme = Theme.of(context).colorScheme;
     final latestWeight = widget.gymProvider.latestBodyWeight;
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Card(
-          color: colorScheme.primaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                Text(
-                  '預估消耗熱量',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${_estimatedKcal.round()} kcal',
-                  style: Theme.of(context).textTheme.displayMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '採用 ACSM 運動科學步行／跑步代謝公式計算',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                ),
-              ],
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onTap: () => FocusScope.of(context).unfocus(),
+      child: ListView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.all(16),
+        children: [
+          Card(
+            color: colorScheme.primaryContainer,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  Text(
+                    '預估消耗熱量',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_estimatedKcal.round()} kcal',
+                    style: Theme.of(context).textTheme.displayMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '平均時速 ${_avgSpeedKmh.toStringAsFixed(1)} km/h • 採用 ACSM 代謝公式',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        TextField(
-          controller: _weightController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-          ],
-          decoration: InputDecoration(
-            labelText: '體重（kg）',
-            helperText: latestWeight != null
-                ? '已自動帶入最新紀錄體重：${latestWeight.weightKg} kg'
-                : '尚無體重紀錄，預設 70.0 kg',
-            border: const OutlineInputBorder(),
+          const SizedBox(height: 20),
+          TextField(
+            controller: _weightController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+            ],
+            decoration: InputDecoration(
+              labelText: '體重（kg）',
+              helperText: latestWeight != null
+                  ? '已自動帶入最新紀錄體重：${latestWeight.weightKg} kg'
+                  : '尚無體重紀錄，預設 70.0 kg',
+              border: const OutlineInputBorder(),
+            ),
+            onChanged: (_) => _recalculateCalories(),
           ),
-          onChanged: (_) => _recalculateCalories(),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _speedController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-          ],
-          decoration: const InputDecoration(
-            labelText: '跑步機速度（km/h）',
-            helperText: '一般快走約 5~6 km/h，慢跑約 7~10 km/h',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _inclineController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+            ],
+            decoration: const InputDecoration(
+              labelText: '跑步機坡度刻度（0～15）',
+              helperText: '對應商業健身房跑步機面板刻度 0～15（1 級約等於 1% 坡度）',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _recalculateCalories(),
           ),
-          onChanged: (_) => _recalculateCalories(),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _inclineController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-          ],
-          decoration: const InputDecoration(
-            labelText: '跑步機坡度（Incline %）',
-            helperText: '例如：坡度 3 代表 3%，平地請填 0',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _durationController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+            ],
+            decoration: const InputDecoration(
+              labelText: '運動時間（分鐘）',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _recalculateCalories(),
           ),
-          onChanged: (_) => _recalculateCalories(),
-        ),
-        const SizedBox(height: 14),
-        TextField(
-          controller: _durationController,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
-          ],
-          decoration: const InputDecoration(
-            labelText: '運動時間（分鐘）',
-            border: OutlineInputBorder(),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _distanceController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: [
+              FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d*')),
+            ],
+            decoration: const InputDecoration(
+              labelText: '跑步距離（公里 km）',
+              helperText: '系統會自動依距離與時間換算平均配速並計算熱量',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (_) => _recalculateCalories(),
           ),
-          onChanged: (_) => _recalculateCalories(),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

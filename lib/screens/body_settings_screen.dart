@@ -63,7 +63,12 @@ class _BodySettingsScreenState extends State<BodySettingsScreen> {
           FilledButton(
             onPressed: () {
               final val = double.tryParse(weightCtrl.text) ?? 0.0;
-              if (val <= 0) return;
+              if (val <= 0 || val > 100) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(content: Text('請輸入合理的體重數值（1 ~ 100 kg）')),
+                );
+                return;
+              }
               Navigator.of(ctx).pop(true);
             },
             child: const Text('儲存'),
@@ -132,10 +137,12 @@ class _BodySettingsScreenState extends State<BodySettingsScreen> {
       );
     } else if (action == 'save') {
       final parsed = double.tryParse(ctrl.text);
-      if (parsed != null && parsed > 0) {
+      if (parsed != null && parsed > 0 && parsed <= 100) {
         await widget.gymProvider.updateSettings(
           widget.gymProvider.settings.copyWith(targetWeightKg: parsed),
         );
+      } else if (mounted) {
+        _showMessage('目標體重請輸入 1 ~ 100 kg 之間的合理數值');
       }
     }
     ctrl.dispose();

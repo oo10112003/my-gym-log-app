@@ -29,6 +29,10 @@ class RestTimerSheet extends StatelessWidget {
         final progress = total > 0 ? remaining / total : 0.0;
         final isDone = remaining == 0 && !isRunning;
         final isLastFive = isRunning && remaining > 0 && remaining <= 5;
+        final activeExId = gymProvider.activeRestExerciseId;
+        final activeExName = activeExId != null
+            ? gymProvider.findExerciseById(activeExId)?.name
+            : null;
 
         return Padding(
           padding: const EdgeInsets.fromLTRB(24, 16, 24, 32),
@@ -47,7 +51,11 @@ class RestTimerSheet extends StatelessWidget {
               Text(
                 isDone
                     ? '休息時間到！準備下一組'
-                    : (isLastFive ? '即將結束！最後 $remaining 秒' : '組間休息倒數（支援背景提醒）'),
+                    : (isLastFive
+                        ? '即將結束！最後 $remaining 秒'
+                        : (activeExName != null
+                            ? '$activeExName • 休息倒數'
+                            : '組間休息倒數（支援背景提醒）')),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       color: isLastFive
                           ? colorScheme.error
@@ -85,14 +93,30 @@ class RestTimerSheet extends StatelessWidget {
               Wrap(
                 spacing: 8,
                 children: [
-                  for (final preset in const [60, 90, 120])
+                  for (final preset in const [60, 90, 120, 180])
                     ChoiceChip(
                       label: Text('${preset}s'),
                       selected: total == preset,
-                      onSelected: (_) => gymProvider.startRestTimer(preset),
+                      onSelected: (_) {
+                        if (activeExId != null) {
+                          gymProvider.setExerciseRestSeconds(
+                            activeExId,
+                            preset,
+                          );
+                        }
+                        gymProvider.startRestTimer(preset, activeExId);
+                      },
                     ),
                 ],
               ),
+              if (activeExName != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '點選秒數會自動記憶為「$activeExName」的專屬休息時間',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
               const SizedBox(height: 16),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

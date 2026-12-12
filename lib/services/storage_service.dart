@@ -18,7 +18,8 @@ import 'default_data.dart';
 /// 本機離線儲存與雙重 JSON 備份還原服務（使用 shared_preferences）
 class StorageService {
   static const String _keyInitialized = 'mygymlog_initialized_v1';
-  static const String _keyRoutinesSeededV2 = 'mygymlog_routines_seeded_v2';
+  static const String _keyRoutinesSeededV3 = 'mygymlog_routines_seeded_v3';
+  static const String _keyExercisesSeededV3 = 'mygymlog_exercises_seeded_v3';
   static const String _keyExercises = 'mygymlog_exercises';
   static const String _keyRoutines = 'mygymlog_routines';
   static const String _keySessions = 'mygymlog_workout_sessions';
@@ -45,22 +46,41 @@ class StorageService {
       await saveRoutines(DefaultData.defaultRoutines);
       await saveSettings(const AppSettings());
       await _prefs.setBool(_keyInitialized, true);
-      await _prefs.setBool(_keyRoutinesSeededV2, true);
+      await _prefs.setBool(_keyRoutinesSeededV3, true);
+      await _prefs.setBool(_keyExercisesSeededV3, true);
       return;
     }
 
-    // 舊版升級時自動補齊新的四大部位基本器材與新手全身課表（不覆蓋使用者原有課表）
-    final seededV2 = _prefs.getBool(_keyRoutinesSeededV2) ?? false;
-    if (!seededV2) {
-      final existing = loadRoutines();
+    // 舊版升級時自動補齊新增的預設動作（不覆蓋原有自訂動作）
+    final exSeededV3 = _prefs.getBool(_keyExercisesSeededV3) ?? false;
+    if (!exSeededV3) {
+      final existingEx = loadExercises();
+      final existingExIds = existingEx.map((e) => e.id).toSet();
+      final missingEx = DefaultData.defaultExercises
+          .where((e) => !existingExIds.contains(e.id))
+          .toList();
+      if (missingEx.isNotEmpty) {
+        await saveExercises([...existingEx, ...missingEx]);
+      }
+      await _prefs.setBool(_keyExercisesSeededV3, true);
+    }
+
+    // 舊版升級時補齊胸／背／腿／肩四大部位基本器材課表，並移除舊版網紅全身範例
+    final seededV3 = _prefs.getBool(_keyRoutinesSeededV3) ?? false;
+    if (!seededV3) {
+      const removedIds = {
+        'routine_beginner_fullbody_a',
+        'routine_beginner_fullbody_b',
+      };
+      final existing = loadRoutines()
+          .where((r) => !removedIds.contains(r.id))
+          .toList();
       final existingIds = existing.map((r) => r.id).toSet();
       final missing = DefaultData.defaultRoutines
           .where((r) => !existingIds.contains(r.id))
           .toList();
-      if (missing.isNotEmpty) {
-        await saveRoutines([...existing, ...missing]);
-      }
-      await _prefs.setBool(_keyRoutinesSeededV2, true);
+      await saveRoutines([...existing, ...missing]);
+      await _prefs.setBool(_keyRoutinesSeededV3, true);
     }
   }
 

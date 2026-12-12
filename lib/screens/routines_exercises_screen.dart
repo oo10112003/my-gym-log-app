@@ -220,7 +220,8 @@ class _RoutinesExercisesScreenState extends State<RoutinesExercisesScreen> {
                         leading: ExerciseEquipmentBadge(
                           exerciseName: ex.name,
                           category: ex.category,
-                          size: 40,
+                          width: 76,
+                          height: 44,
                         ),
                         title: Text(ex.name),
                         subtitle: Text(
@@ -428,17 +429,97 @@ class _RoutineEditorPageState extends State<_RoutineEditorPage> {
 
   Future<void> _addExerciseItem() async {
     final exercises = widget.gymProvider.exercises;
-    final picked = await showDialog<Exercise>(
+    var query = '';
+    ExerciseCategory? selectedCategory;
+
+    final picked = await showModalBottomSheet<Exercise>(
       context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('選擇要加入課表的動作'),
-        children: [
-          for (final ex in exercises)
-            SimpleDialogOption(
-              onPressed: () => Navigator.of(ctx).pop(ex),
-              child: Text('${ex.name}（${ex.category.label}）'),
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final filtered = exercises.where((ex) {
+            final matchCat =
+                selectedCategory == null || ex.category == selectedCategory;
+            final matchQuery = query.isEmpty ||
+                ex.name.toLowerCase().contains(query.toLowerCase());
+            return matchCat && matchQuery;
+          }).toList();
+
+          return DraggableScrollableSheet(
+            initialChildSize: 0.8,
+            minChildSize: 0.5,
+            maxChildSize: 0.95,
+            expand: false,
+            builder: (_, scrollCtrl) => Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                  child: TextField(
+                    decoration: const InputDecoration(
+                      prefixIcon: Icon(Icons.search),
+                      hintText: '搜尋要加入課表的動作...',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onChanged: (val) =>
+                        setSheetState(() => query = val.trim()),
+                  ),
+                ),
+                SizedBox(
+                  height: 44,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: ChoiceChip(
+                          label: const Text('全部'),
+                          selected: selectedCategory == null,
+                          onSelected: (_) =>
+                              setSheetState(() => selectedCategory = null),
+                        ),
+                      ),
+                      for (final cat in ExerciseCategory.values)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          child: ChoiceChip(
+                            label: Text(cat.label),
+                            selected: selectedCategory == cat,
+                            onSelected: (_) =>
+                                setSheetState(() => selectedCategory = cat),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                const Divider(),
+                Expanded(
+                  child: ListView.builder(
+                    controller: scrollCtrl,
+                    itemCount: filtered.length,
+                    itemBuilder: (_, index) {
+                      final ex = filtered[index];
+                      return ListTile(
+                        leading: ExerciseEquipmentBadge(
+                          exerciseName: ex.name,
+                          category: ex.category,
+                          width: 76,
+                          height: 44,
+                          tappable: false,
+                        ),
+                        title: Text(ex.name),
+                        subtitle: Text(ex.category.label),
+                        trailing: const Icon(Icons.add_circle_outline),
+                        onTap: () => Navigator.of(ctx).pop(ex),
+                      );
+                    },
+                  ),
+                ),
+              ],
             ),
-        ],
+          );
+        },
       ),
     );
     if (picked == null) return;
