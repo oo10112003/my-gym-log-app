@@ -1,7 +1,9 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../models/exercise.dart';
 import '../models/workout_session.dart';
 import '../providers/gym_provider.dart';
 import '../services/fitness_calculator.dart';
@@ -100,66 +102,82 @@ class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
 
   Widget _buildHistoryTab(BuildContext context) {
     final sessions = widget.gymProvider.workoutSessions;
+    final stats = FitnessCalculator.calculateWeeklyMonthlyStats(
+      sessions: sessions,
+      exercises: widget.gymProvider.exercises,
+    );
     final dateFmt = DateFormat('yyyy/MM/dd HH:mm');
 
-    if (sessions.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('目前還沒有任何訓練紀錄，快去「今日訓練」開始第一次訓練吧！'),
-        ),
-      );
-    }
-
-    return ListView.builder(
+    return ListView(
       padding: const EdgeInsets.all(16),
-      itemCount: sessions.length,
-      itemBuilder: (_, index) {
-        final session = sessions[index];
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          child: ListTile(
-            title: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    session.routineName,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
+      children: [
+        _WeeklyStatsCard(stats: stats),
+        const SizedBox(height: 16),
+        if (sessions.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(24),
+              child: Center(
+                child: Text('目前還沒有任何訓練紀錄，快去「今日訓練」開始第一次訓練吧！'),
+              ),
+            ),
+          )
+        else ...[
+          Text(
+            '歷史訓練明細（共 ${sessions.length} 筆）',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
                 ),
-                if (session.prCount > 0)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.shade700,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${session.prCount} PR',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
+          ),
+          const SizedBox(height: 8),
+          for (final session in sessions)
+            Card(
+              margin: const EdgeInsets.only(bottom: 12),
+              child: ListTile(
+                title: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        session.routineName,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
                       ),
                     ),
-                  ),
-              ],
+                    if (session.prCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade700,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${session.prCount} PR',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                subtitle: Text(
+                  '${dateFmt.format(session.date)}\n'
+                  '完成 ${session.completedSetsCount} 組 • 總容量 ${FitnessCalculator.roundToDecimals(session.totalVolumeKg)} kg • ${_formatDuration(session.durationSeconds)}',
+                ),
+                isThreeLine: true,
+                trailing: IconButton(
+                  tooltip: '刪除紀錄',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: () => _confirmDeleteSession(session),
+                ),
+                onTap: () => _showSessionDetail(session),
+              ),
             ),
-            subtitle: Text(
-              '${dateFmt.format(session.date)}\n'
-              '完成 ${session.completedSetsCount} 組 • 總容量 ${FitnessCalculator.roundToDecimals(session.totalVolumeKg)} kg • ${_formatDuration(session.durationSeconds)}',
-            ),
-            isThreeLine: true,
-            trailing: IconButton(
-              tooltip: '刪除紀錄',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _confirmDeleteSession(session),
-            ),
-            onTap: () => _showSessionDetail(session),
-          ),
-        );
-      },
+        ],
+      ],
     );
   }
 
@@ -364,6 +382,267 @@ class _HistoryToolsScreenState extends State<HistoryToolsScreen> {
           onChanged: (_) => _recalculateCalories(),
         ),
       ],
+    );
+  }
+}
+
+/// 週／月運動量統計卡片（含星期一～日彩色堆疊長條圖、與上週比較、本月運動次數）
+class _WeeklyStatsCard extends StatelessWidget {
+  final WeeklyMonthlyStats stats;
+
+  const _WeeklyStatsCard({required this.stats});
+
+  Color _categoryColor(ExerciseCategory cat) {
+    switch (cat) {
+      case ExerciseCategory.chest:
+        return Colors.blue;
+      case ExerciseCategory.back:
+        return Colors.teal;
+      case ExerciseCategory.legs:
+        return Colors.deepOrange;
+      case ExerciseCategory.shoulders:
+        return Colors.indigo;
+      case ExerciseCategory.biceps:
+        return Colors.purple;
+      case ExerciseCategory.triceps:
+        return Colors.pink;
+      case ExerciseCategory.core:
+        return Colors.amber.shade700;
+      case ExerciseCategory.cardio:
+        return Colors.green;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const weekdayLabels = ['一', '二', '三', '四', '五', '六', '日'];
+    final colorScheme = Theme.of(context).colorScheme;
+
+    double maxDayVol = 100.0;
+    final barGroups = <BarChartGroupData>[];
+
+    for (int day = 0; day < 7; day++) {
+      final catMap = stats.dailyCategoryVolumes[day];
+      double runningY = 0.0;
+      final stackItems = <BarChartRodStackItem>[];
+
+      for (final cat in ExerciseCategory.values) {
+        final vol = catMap[cat] ?? 0.0;
+        if (vol > 0) {
+          stackItems.add(
+            BarChartRodStackItem(
+              runningY,
+              runningY + vol,
+              _categoryColor(cat),
+            ),
+          );
+          runningY += vol;
+        }
+      }
+
+      if (runningY > maxDayVol) maxDayVol = runningY;
+
+      barGroups.add(
+        BarChartGroupData(
+          x: day,
+          barRods: [
+            BarChartRodData(
+              toY: runningY,
+              width: 20,
+              color: Colors.transparent,
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+              rodStackItems: stackItems,
+            ),
+          ],
+        ),
+      );
+    }
+
+    final diff = stats.volumeDiffKg;
+    final pct = stats.volumeChangePercent;
+    final String compareText;
+    final Color compareColor;
+
+    if (stats.lastWeekVolumeKg <= 0 && stats.thisWeekVolumeKg <= 0) {
+      compareText = '尚無上週紀錄可比較';
+      compareColor = colorScheme.onSurfaceVariant;
+    } else if (pct == null) {
+      compareText = '較上週新增 +${FitnessCalculator.roundToDecimals(diff)} kg';
+      compareColor = Colors.green;
+    } else if (diff >= 0) {
+      compareText =
+          '較上週 +${pct.toStringAsFixed(1)}% (+${FitnessCalculator.roundToDecimals(diff)} kg) ↑';
+      compareColor = Colors.green;
+    } else {
+      compareText =
+          '較上週 ${pct.toStringAsFixed(1)}% (${FitnessCalculator.roundToDecimals(diff)} kg) ↓';
+      compareColor = Colors.orange.shade700;
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '本週訓練量',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      Text(
+                        '${FitnessCalculator.roundToDecimals(stats.thisWeekVolumeKg)} kg',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      Text(
+                        compareText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: compareColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      Text(
+                        '本月運動次數',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      Text(
+                        '${stats.thisMonthCount} 次',
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                      Text(
+                        '本週 ${stats.thisWeekCount} / 上週 ${stats.lastWeekCount}',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: colorScheme.onPrimaryContainer,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Text(
+              '每週運動量分布（星期一～日・依部位區分顏色）',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 165,
+              child: BarChart(
+                BarChartData(
+                  maxY: (maxDayVol * 1.2).ceilToDouble(),
+                  barGroups: barGroups,
+                  gridData: const FlGridData(show: true, drawVerticalLine: false),
+                  borderData: FlBorderData(show: false),
+                  titlesData: FlTitlesData(
+                    topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false),
+                    ),
+                    leftTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 42,
+                        getTitlesWidget: (value, meta) => Padding(
+                          padding: const EdgeInsets.only(right: 4),
+                          child: Text(
+                            value >= 1000
+                                ? '${(value / 1000).toStringAsFixed(1)}k'
+                                : value.toStringAsFixed(0),
+                            style: const TextStyle(fontSize: 10),
+                          ),
+                        ),
+                      ),
+                    ),
+                    bottomTitles: AxisTitles(
+                      sideTitles: SideTitles(
+                        showTitles: true,
+                        reservedSize: 24,
+                        getTitlesWidget: (value, meta) {
+                          final idx = value.toInt();
+                          if (idx < 0 || idx > 6) {
+                            return const SizedBox.shrink();
+                          }
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              weekdayLabels[idx],
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              children: [
+                for (final cat in ExerciseCategory.values)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: _categoryColor(cat),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        cat.label,
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

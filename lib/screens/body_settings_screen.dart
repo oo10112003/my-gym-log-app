@@ -449,6 +449,17 @@ class _BodySettingsScreenState extends State<BodySettingsScreen> {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('勾選完成一組後自動開始休息倒數'),
+                    value: settings.autoStartRestTimer,
+                    onChanged: (val) {
+                      widget.gymProvider.updateSettings(
+                        settings.copyWith(autoStartRestTimer: val),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

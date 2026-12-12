@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 import '../models/app_settings.dart';
 import '../models/backup_bundle.dart';
@@ -9,6 +12,7 @@ import '../models/routine.dart';
 import '../models/weight_unit.dart';
 import '../models/workout_session.dart';
 import '../services/fitness_calculator.dart';
+import '../services/notification_service.dart';
 import '../services/storage_service.dart';
 
 /// 全域狀態管理核心（使用 Flutter 內建 ChangeNotifier）
@@ -23,8 +27,23 @@ class GymProvider extends ChangeNotifier {
   List<BodyWeightEntry> _bodyWeightEntries = [];
   AppSettings _settings = const AppSettings();
 
+  // 組間休息計時器狀態（使用結束時間點 DateTime，支援鎖螢幕與切換 App 背景準確倒數）
+  Timer? _restTicker;
+  DateTime? _restEndTime;
+  int _restTotalSeconds = 90;
+  int _restPausedSeconds = 0;
+  bool _isRestRunning = false;
+  bool _isRestVisible = false;
+  int _lastBeepSecond = -1;
+
   GymProvider(this._storage) {
     loadAll();
+  }
+
+  @override
+  void dispose() {
+    _restTicker?.cancel();
+    super.dispose();
   }
 
   // -------------------- 只讀狀態 Getter --------------------
@@ -55,6 +74,13 @@ class GymProvider extends ChangeNotifier {
   PersonalRecord? getPRForExercise(String exerciseId) =>
       _personalRecords[exerciseId];
 
+  /// 取得各肌群目前的修復與疲勞程度列表
+  List<MuscleRecoveryInfo> get muscleRecoveryList =>
+      FitnessCalculator.calculateMuscleRecovery(
+        sessions: _workoutSessions,
+        exercises: _exercises,
+      );
+
   /// 從本機儲存載入全部資料到記憶體
   void loadAll() {
     _exercises = _storage.loadExercises();
@@ -67,6 +93,121 @@ class GymProvider extends ChangeNotifier {
     _bodyWeightEntries = _storage.loadBodyWeightEntries()
       ..sort((a, b) => b.date.compareTo(a.date));
     _settings = _storage.loadSettings();
+    notifyListeners();
+  }
+
+  // -------------------- 組間休息計時器（背景倒數 + 最後 5 秒提示音） --------------------
+
+  bool get isRestTimerVisible => _isRestVisible;
+  bool get isRestTimerRunning => _isRestRunning;
+  int get restTotalSeconds => _restTotalSeconds;
+
+  int get restRemainingSeconds {
+    if (_isRestRunning && _restEndTime != null) {
+      final ms = _restEndTime!.difference(DateTime.now()).inMilliseconds;
+      if (ms <= 0) return 0;
+      return (ms / 1000).ceil();
+    }
+    return _restPausedSeconds;
+  }
+
+  void startRestTimer([int? seconds]) {
+    final target = (seconds ?? _settings.defaultRestSeconds).clamp(5, 3600);
+    _restTotalSeconds = target;
+    _restPausedSeconds = target;
+    _restEndTime = DateTime.now().add(Duration(seconds: target));
+    _isRestRunning = true;
+    _isRestVisible = true;
+    _lastBeepSecond = -1;
+
+    _startRestTicker();
+    NotificationService.instance.scheduleRestTimerDone(_restEndTime!);
+    notifyListeners();
+  }
+
+  void pauseRestTimer() {
+    if (!_isRestRunning) return;
+    _restPausedSeconds = restRemainingSeconds;
+    _isRestRunning = false;
+    _restEndTime = null;
+    _restTicker?.cancel();
+    NotificationService.instance.cancelRestTimerNotification();
+    notifyListeners();
+  }
+
+  void resumeRestTimer() {
+    if (_isRestRunning) return;
+    final rem = _restPausedSeconds > 0 ? _restPausedSeconds : _restTotalSeconds;
+    _restEndTime = DateTime.now().add(Duration(seconds: rem));
+    _isRestRunning = true;
+    _isRestVisible = true;
+    _lastBeepSecond = -1;
+
+    _startRestTicker();
+    NotificationService.instance.scheduleRestTimerDone(_restEndTime!);
+    notifyListeners();
+  }
+
+  void adjustRestTimer(int deltaSeconds) {
+    if (_isRestRunning && _restEndTime != null) {
+      final currentRem = restRemainingSeconds;
+      final nextRem = (currentRem + deltaSeconds).clamp(0, 3600);
+      if (nextRem == 0) {
+        _completeRestTimer();
+        return;
+      }
+      _restEndTime = DateTime.now().add(Duration(seconds: nextRem));
+      if (nextRem > _restTotalSeconds) _restTotalSeconds = nextRem;
+      _lastBeepSecond = -1;
+      NotificationService.instance.scheduleRestTimerDone(_restEndTime!);
+    } else {
+      final nextRem = (_restPausedSeconds + deltaSeconds).clamp(0, 3600);
+      _restPausedSeconds = nextRem;
+      if (nextRem > _restTotalSeconds) _restTotalSeconds = nextRem;
+    }
+    notifyListeners();
+  }
+
+  void stopRestTimer() {
+    _restTicker?.cancel();
+    _isRestRunning = false;
+    _isRestVisible = false;
+    _restEndTime = null;
+    _restPausedSeconds = 0;
+    _lastBeepSecond = -1;
+    NotificationService.instance.cancelRestTimerNotification();
+    notifyListeners();
+  }
+
+  void _startRestTicker() {
+    _restTicker?.cancel();
+    _restTicker = Timer.periodic(const Duration(milliseconds: 500), (_) {
+      if (!_isRestRunning) return;
+      final remaining = restRemainingSeconds;
+
+      // 最後 5 秒提示音與震動提醒
+      if (remaining >= 1 && remaining <= 5 && remaining != _lastBeepSecond) {
+        _lastBeepSecond = remaining;
+        SystemSound.play(SystemSoundType.click);
+        HapticFeedback.selectionClick();
+      }
+
+      if (remaining <= 0) {
+        _completeRestTimer();
+      } else {
+        notifyListeners();
+      }
+    });
+  }
+
+  void _completeRestTimer() {
+    _restTicker?.cancel();
+    _isRestRunning = false;
+    _restEndTime = null;
+    _restPausedSeconds = 0;
+    _lastBeepSecond = -1;
+    SystemSound.play(SystemSoundType.alert);
+    HapticFeedback.heavyImpact();
     notifyListeners();
   }
 

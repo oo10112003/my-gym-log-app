@@ -5,6 +5,7 @@ import '../models/routine.dart';
 import '../models/weight_unit.dart';
 import '../providers/gym_provider.dart';
 import '../services/fitness_calculator.dart';
+import '../widgets/exercise_equipment_badge.dart';
 
 /// 分頁二：課表與動作庫管理畫面
 class RoutinesExercisesScreen extends StatefulWidget {
@@ -216,6 +217,11 @@ class _RoutinesExercisesScreenState extends State<RoutinesExercisesScreen> {
                       final ex = filtered[index];
                       final pr = widget.gymProvider.getPRForExercise(ex.id);
                       return ListTile(
+                        leading: ExerciseEquipmentBadge(
+                          exerciseName: ex.name,
+                          category: ex.category,
+                          size: 40,
+                        ),
                         title: Text(ex.name),
                         subtitle: Text(
                           pr == null
@@ -276,7 +282,7 @@ class _RoutinesExercisesScreenState extends State<RoutinesExercisesScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<ExerciseCategory>(
-                  value: selectedCategory,
+                  initialValue: selectedCategory,
                   decoration: const InputDecoration(
                     labelText: '肌群分類',
                     border: OutlineInputBorder(),
@@ -293,7 +299,7 @@ class _RoutinesExercisesScreenState extends State<RoutinesExercisesScreen> {
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<WeightUnit>(
-                  value: selectedUnit,
+                  initialValue: selectedUnit,
                   decoration: const InputDecoration(
                     labelText: '預設單位',
                     border: OutlineInputBorder(),

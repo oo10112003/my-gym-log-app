@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:my_gym_log/models/exercise.dart';
 import 'package:my_gym_log/models/personal_record.dart';
 import 'package:my_gym_log/models/weight_unit.dart';
+import 'package:my_gym_log/models/workout_session.dart';
+import 'package:my_gym_log/services/default_data.dart';
 import 'package:my_gym_log/services/fitness_calculator.dart';
 import 'package:my_gym_log/services/storage_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -69,6 +72,117 @@ void main() {
       );
       expect(kcal, greaterThan(250));
       expect(kcal, lessThan(450));
+    });
+
+    test('重訓期間即時累積熱量估算', () {
+      final kcal = FitnessCalculator.estimateStrengthWorkoutCalories(
+        bodyWeightKg: 70,
+        elapsedSeconds: 1800,
+        completedSetsCount: 12,
+      );
+      expect(kcal, greaterThan(120));
+      expect(kcal, lessThan(260));
+    });
+
+    test('肌肉修復與疲勞程度計算', () {
+      final now = DateTime(2026, 12, 12, 16, 0);
+      final sessions = [
+        WorkoutSession(
+          id: 's1',
+          date: now.subtract(const Duration(hours: 24)),
+          routineName: '推力日',
+          durationSeconds: 3600,
+          exercises: const [
+            WorkoutExercise(
+              exerciseId: 'ex_chest_bench_press',
+              exerciseName: '槓鈴平板臥推',
+              sets: [
+                WorkoutSet(
+                  id: '1',
+                  weight: 60,
+                  unit: WeightUnit.kg,
+                  reps: 10,
+                  isCompleted: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ];
+
+      final list = FitnessCalculator.calculateMuscleRecovery(
+        sessions: sessions,
+        exercises: DefaultData.defaultExercises,
+        now: now,
+      );
+
+      final chest = list.firstWhere((e) => e.category == ExerciseCategory.chest);
+      final back = list.firstWhere((e) => e.category == ExerciseCategory.back);
+
+      expect(chest.recoveryPercent, 50);
+      expect(chest.fatiguePercent, 50);
+      expect(back.recoveryPercent, 100);
+      expect(back.isReady, isTrue);
+    });
+
+    test('週／月運動量統計與上週比較', () {
+      final now = DateTime(2026, 12, 12, 16, 0);
+      final sessions = [
+        WorkoutSession(
+          id: 'this_week',
+          date: DateTime(2026, 12, 12, 10, 0),
+          routineName: '胸部',
+          durationSeconds: 1800,
+          exercises: const [
+            WorkoutExercise(
+              exerciseId: 'ex_chest_bench_press',
+              exerciseName: '槓鈴平板臥推',
+              sets: [
+                WorkoutSet(
+                  id: '1',
+                  weight: 100,
+                  unit: WeightUnit.kg,
+                  reps: 10,
+                  isCompleted: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+        WorkoutSession(
+          id: 'last_week',
+          date: DateTime(2026, 12, 2, 10, 0),
+          routineName: '背部',
+          durationSeconds: 1800,
+          exercises: const [
+            WorkoutExercise(
+              exerciseId: 'ex_back_lat_pulldown',
+              exerciseName: '滑輪下拉',
+              sets: [
+                WorkoutSet(
+                  id: '2',
+                  weight: 50,
+                  unit: WeightUnit.kg,
+                  reps: 10,
+                  isCompleted: true,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ];
+
+      final stats = FitnessCalculator.calculateWeeklyMonthlyStats(
+        sessions: sessions,
+        exercises: DefaultData.defaultExercises,
+        now: now,
+      );
+
+      expect(stats.thisWeekVolumeKg, 1000.0);
+      expect(stats.lastWeekVolumeKg, 500.0);
+      expect(stats.volumeChangePercent, closeTo(100.0, 0.1));
+      expect(stats.thisMonthCount, 2);
+      expect(stats.dailyCategoryVolumes[5][ExerciseCategory.chest], 1000.0);
     });
   });
 

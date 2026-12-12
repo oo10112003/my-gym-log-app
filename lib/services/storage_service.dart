@@ -18,6 +18,7 @@ import 'default_data.dart';
 /// 本機離線儲存與雙重 JSON 備份還原服務（使用 shared_preferences）
 class StorageService {
   static const String _keyInitialized = 'mygymlog_initialized_v1';
+  static const String _keyRoutinesSeededV2 = 'mygymlog_routines_seeded_v2';
   static const String _keyExercises = 'mygymlog_exercises';
   static const String _keyRoutines = 'mygymlog_routines';
   static const String _keySessions = 'mygymlog_workout_sessions';
@@ -44,6 +45,22 @@ class StorageService {
       await saveRoutines(DefaultData.defaultRoutines);
       await saveSettings(const AppSettings());
       await _prefs.setBool(_keyInitialized, true);
+      await _prefs.setBool(_keyRoutinesSeededV2, true);
+      return;
+    }
+
+    // 舊版升級時自動補齊新的四大部位基本器材與新手全身課表（不覆蓋使用者原有課表）
+    final seededV2 = _prefs.getBool(_keyRoutinesSeededV2) ?? false;
+    if (!seededV2) {
+      final existing = loadRoutines();
+      final existingIds = existing.map((r) => r.id).toSet();
+      final missing = DefaultData.defaultRoutines
+          .where((r) => !existingIds.contains(r.id))
+          .toList();
+      if (missing.isNotEmpty) {
+        await saveRoutines([...existing, ...missing]);
+      }
+      await _prefs.setBool(_keyRoutinesSeededV2, true);
     }
   }
 

@@ -248,46 +248,76 @@ class DefaultData {
         ),
       ];
 
-  /// 內建經典「推／拉／腿（Push / Pull / Legs）」三套範例課表
+  /// 內建經典課表（含：胸／背／腿／肩四大部位基本器材課表 + 台灣健身網紅推薦新手全身入門 A/B）
   static List<Routine> get defaultRoutines => const [
         Routine(
-          id: 'routine_push',
-          name: '推力日（Push：胸／肩／三頭）',
-          notes: '專注胸肌、前中三角肌與三頭肌的推舉動作',
+          id: 'routine_chest_basic',
+          name: '胸部基本器材（新手 3~4 組 × 12 下）',
+          notes: '固定器械優先建立胸肌發力感，安全好上手',
           items: [
-            RoutineItem(exerciseId: 'ex_chest_bench_press', targetSets: 4),
+            RoutineItem(exerciseId: 'ex_chest_machine_press', targetSets: 4),
             RoutineItem(exerciseId: 'ex_chest_incline_db_press', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_shoulders_ohp', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_shoulders_lateral_raise', targetSets: 4),
+            RoutineItem(exerciseId: 'ex_chest_pec_deck', targetSets: 3),
             RoutineItem(exerciseId: 'ex_chest_cable_fly', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_triceps_rope_pushdown', targetSets: 3),
           ],
         ),
         Routine(
-          id: 'routine_pull',
-          name: '拉力日（Pull：背／後肩／二頭）',
-          notes: '專注背闊肌、中下斜方肌、後三角與二頭肌的拉引動作',
+          id: 'routine_back_basic',
+          name: '背部基本器材（新手 3~4 組 × 12 下）',
+          notes: '先學垂直下拉與水平划船，改善圓肩駝背',
           items: [
             RoutineItem(exerciseId: 'ex_back_lat_pulldown', targetSets: 4),
-            RoutineItem(exerciseId: 'ex_back_barbell_row', targetSets: 4),
-            RoutineItem(exerciseId: 'ex_back_seated_cable_row', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_back_seated_cable_row', targetSets: 4),
+            RoutineItem(exerciseId: 'ex_back_db_row', targetSets: 3),
             RoutineItem(exerciseId: 'ex_shoulders_face_pull', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_biceps_barbell_curl', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_biceps_hammer_curl', targetSets: 3),
           ],
         ),
         Routine(
-          id: 'routine_legs',
-          name: '腿部日（Legs：股四／腿後／核心）',
-          notes: '下肢全身肌群與核心穩定訓練',
+          id: 'routine_legs_basic',
+          name: '腿部基本器材（新手 3~4 組 × 12~15 下）',
+          notes: '以腿推機與固定器械為主，降低腰背受傷風險',
           items: [
-            RoutineItem(exerciseId: 'ex_legs_squat', targetSets: 4),
-            RoutineItem(exerciseId: 'ex_legs_rdl', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_legs_leg_press', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_legs_leg_press', targetSets: 4),
             RoutineItem(exerciseId: 'ex_legs_leg_extension', targetSets: 3),
             RoutineItem(exerciseId: 'ex_legs_leg_curl', targetSets: 3),
-            RoutineItem(exerciseId: 'ex_legs_calf_raise', targetSets: 4),
-            RoutineItem(exerciseId: 'ex_core_cable_crunch', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_legs_calf_raise', targetSets: 3),
+          ],
+        ),
+        Routine(
+          id: 'routine_shoulders_basic',
+          name: '肩部基本器材（新手 3~4 組 × 12~15 下）',
+          notes: '涵蓋前、中、後三角肌完整立體感，側平舉重量宜輕穩',
+          items: [
+            RoutineItem(exerciseId: 'ex_shoulders_ohp', targetSets: 4),
+            RoutineItem(exerciseId: 'ex_shoulders_lateral_raise', targetSets: 4),
+            RoutineItem(
+              exerciseId: 'ex_shoulders_reverse_pec_deck',
+              targetSets: 3,
+            ),
+            RoutineItem(exerciseId: 'ex_shoulders_face_pull', targetSets: 3),
+          ],
+        ),
+        Routine(
+          id: 'routine_beginner_fullbody_a',
+          name: '網紅推薦・新手全身課表 A（一週 2~3 練）',
+          notes: '結合胸背腿肩大肌群，每組 12~15 下、休 60~90 秒',
+          items: [
+            RoutineItem(exerciseId: 'ex_back_seated_cable_row', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_chest_machine_press', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_legs_leg_press', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_shoulders_lateral_raise', targetSets: 3),
+          ],
+        ),
+        Routine(
+          id: 'routine_beginner_fullbody_b',
+          name: '網紅推薦・新手全身課表 B（一週 2~3 練）',
+          notes: '與課表 A 輪流交替訓練，全面刺激各肌群',
+          items: [
+            RoutineItem(exerciseId: 'ex_back_lat_pulldown', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_chest_incline_db_press', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_legs_leg_extension', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_shoulders_ohp', targetSets: 3),
+            RoutineItem(exerciseId: 'ex_core_plank', targetSets: 3),
           ],
         ),
       ];

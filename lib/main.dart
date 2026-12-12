@@ -5,10 +5,12 @@ import 'screens/body_settings_screen.dart';
 import 'screens/history_tools_screen.dart';
 import 'screens/routines_exercises_screen.dart';
 import 'screens/workout_screen.dart';
+import 'services/notification_service.dart';
 import 'services/storage_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await NotificationService.instance.init();
   final storage = await StorageService.create();
   final gymProvider = GymProvider(storage);
   runApp(MyGymLogApp(gymProvider: gymProvider));
