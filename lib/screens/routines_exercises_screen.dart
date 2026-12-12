@@ -63,13 +63,6 @@ class _RoutinesExercisesScreenState extends State<RoutinesExercisesScreen> {
               itemCount: routines.length,
               itemBuilder: (_, index) {
                 final routine = routines[index];
-                final exerciseNames = routine.items
-                    .map((item) =>
-                        widget.gymProvider
-                            .findExerciseById(item.exerciseId)
-                            ?.name ??
-                        '已刪除動作')
-                    .join('、');
 
                 return Card(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -81,9 +74,7 @@ class _RoutinesExercisesScreenState extends State<RoutinesExercisesScreen> {
                     subtitle: Text(
                       routine.items.isEmpty
                           ? '尚未加入動作'
-                          : '${routine.items.length} 個動作：$exerciseNames',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
+                          : '${routine.items.length} 個動作',
                     ),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -533,6 +524,12 @@ class _RoutineEditorPageState extends State<_RoutineEditorPage> {
     if (name.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('請輸入課表名稱')),
+      );
+      return;
+    }
+    if (_items.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('請至少加入一個動作到課表中喔！')),
       );
       return;
     }

@@ -903,22 +903,20 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
           else
             for (final routine in routines)
               Card(
-                margin: const EdgeInsets.only(bottom: 12),
+                margin: const EdgeInsets.only(bottom: 10),
                 child: ListTile(
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
-                    vertical: 8,
+                    vertical: 4,
                   ),
                   title: Text(
                     routine.name,
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
-                  subtitle: Text(
-                    '${routine.items.length} 個動作${routine.notes.isNotEmpty ? ' • ${routine.notes}' : ''}',
-                  ),
+                  subtitle: Text('${routine.items.length} 個動作'),
                   trailing: Icon(
                     Icons.play_circle_fill,
-                    size: 36,
+                    size: 32,
                     color: colorScheme.primary,
                   ),
                   onTap: () => _startFromRoutine(routine),
@@ -1189,7 +1187,7 @@ class _WorkoutScreenState extends State<WorkoutScreen> {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
-                                '⏱ 休 ${widget.gymProvider.getRestSecondsForExercise(exercise.exerciseId)}s（點此記憶調整）',
+                                '⏱ 休 ${widget.gymProvider.getRestSecondsForExercise(exercise.exerciseId)}s',
                                 style: const TextStyle(fontSize: 11),
                               ),
                             ),

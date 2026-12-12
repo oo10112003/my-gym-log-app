@@ -369,12 +369,11 @@ class DefaultData {
         ),
       ];
 
-  /// 內建四大部位基本器材課表（胸／背／腿／肩）
+  /// 內建四大部位課表（胸／背／腿／肩）
   static List<Routine> get defaultRoutines => const [
         Routine(
           id: 'routine_chest_basic',
-          name: '胸部基本器材（3~4 組 × 12 下）',
-          notes: '固定器械優先建立胸肌發力感，安全好上手',
+          name: '胸部訓練',
           items: [
             RoutineItem(exerciseId: 'ex_chest_machine_press', targetSets: 4),
             RoutineItem(exerciseId: 'ex_chest_incline_db_press', targetSets: 3),
@@ -384,8 +383,7 @@ class DefaultData {
         ),
         Routine(
           id: 'routine_back_basic',
-          name: '背部基本器材（3~4 組 × 12 下）',
-          notes: '垂直下拉與水平划船搭配，強化背闊肌與改善駝背',
+          name: '背部訓練',
           items: [
             RoutineItem(exerciseId: 'ex_back_lat_pulldown', targetSets: 4),
             RoutineItem(exerciseId: 'ex_back_seated_cable_row', targetSets: 4),
@@ -395,8 +393,7 @@ class DefaultData {
         ),
         Routine(
           id: 'routine_legs_basic',
-          name: '腿部基本器材（3~4 組 × 12~15 下）',
-          notes: '以腿推機與固定器械為主，安全強化下肢肌群',
+          name: '腿部訓練',
           items: [
             RoutineItem(exerciseId: 'ex_legs_leg_press', targetSets: 4),
             RoutineItem(exerciseId: 'ex_legs_leg_extension', targetSets: 3),
@@ -406,8 +403,7 @@ class DefaultData {
         ),
         Routine(
           id: 'routine_shoulders_basic',
-          name: '肩部基本器材（3~4 組 × 12~15 下）',
-          notes: '涵蓋前、中、後三角肌完整立體感，側平舉重量宜輕穩',
+          name: '肩部訓練',
           items: [
             RoutineItem(exerciseId: 'ex_shoulders_ohp', targetSets: 4),
             RoutineItem(exerciseId: 'ex_shoulders_lateral_raise', targetSets: 4),

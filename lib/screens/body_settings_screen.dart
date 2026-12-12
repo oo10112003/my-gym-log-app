@@ -389,8 +389,33 @@ class _BodySettingsScreenState extends State<BodySettingsScreen> {
                         subtitle: Text(dateFmt.format(entry.date)),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline, size: 18),
-                          onPressed: () => widget.gymProvider
-                              .deleteBodyWeightEntry(entry.id),
+                          onPressed: () async {
+                            final ok = await showDialog<bool>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                title: const Text('刪除體重紀錄？'),
+                                content: Text(
+                                  '確定要刪除 ${dateFmt.format(entry.date)} 的 ${entry.weightKg.toStringAsFixed(1)} kg 紀錄嗎？',
+                                ),
+                                actions: [
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(false),
+                                    child: const Text('取消'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () =>
+                                        Navigator.of(ctx).pop(true),
+                                    child: const Text('刪除'),
+                                  ),
+                                ],
+                              ),
+                            );
+                            if (ok == true) {
+                              await widget.gymProvider
+                                  .deleteBodyWeightEntry(entry.id);
+                            }
+                          },
                         ),
                       ),
                   ],
